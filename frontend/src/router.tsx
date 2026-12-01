@@ -1,36 +1,100 @@
+import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import { WorkspaceLayout } from '@/layouts/WorkspaceLayout';
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { DashboardPage } from '@/pages/dashboard/DashboardPage';
+import { LibraryPage } from '@/pages/library/LibraryPage';
+import { ProjectDetailsPage } from '@/pages/projects/ProjectDetailsPage';
+import { ProjectsPage } from '@/pages/projects/ProjectsPage';
 import { HomePage } from '@/pages/public/HomePage';
 import { PlaceholderRoutePage } from '@/pages/public/PlaceholderRoutePage';
+import { HelpSupportPage } from '@/pages/settings/HelpSupportPage';
+import { SettingsPage } from '@/pages/settings/SettingsPage';
+import { UploadPage } from '@/pages/upload/UploadPage';
+
+function ProtectedWorkspaceRoute({ children }: { children: ReactNode }) {
+  const { state } = useWorkspace();
+  if (!state.isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <WorkspaceLayout>{children}</WorkspaceLayout>;
+}
 
 export function AppRouter() {
   return (
     <Routes>
+      {/* Public Landing Page */}
       <Route path="/" element={<HomePage />} />
 
+      {/* Screen 1: Authentication */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/sign-in" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/get-started" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+      {/* Authenticated Phase 1 Personal Research Workspace */}
       <Route
-        path="/sign-in"
+        path="/dashboard"
         element={
-          <PlaceholderRoutePage
-            eyebrow="Account Access"
-            title="Sign In to My Research"
-            description="Workspace sign-in and institutional SSO authentication will be connected once the identity and multi-tenancy service is enabled."
-            milestoneNote="Placeholder route: authentication is intentionally omitted during the public landing page milestone."
-          />
+          <ProtectedWorkspaceRoute>
+            <DashboardPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/projects"
+        element={
+          <ProtectedWorkspaceRoute>
+            <ProjectsPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/projects/:projectId"
+        element={
+          <ProtectedWorkspaceRoute>
+            <ProjectDetailsPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/library"
+        element={
+          <ProtectedWorkspaceRoute>
+            <LibraryPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/upload"
+        element={
+          <ProtectedWorkspaceRoute>
+            <UploadPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <ProtectedWorkspaceRoute>
+            <SettingsPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/help"
+        element={
+          <ProtectedWorkspaceRoute>
+            <HelpSupportPage />
+          </ProtectedWorkspaceRoute>
         }
       />
 
-      <Route
-        path="/get-started"
-        element={
-          <PlaceholderRoutePage
-            eyebrow="Onboarding"
-            title="Create Your My Research Workspace"
-            description="Individual scholar registration, personal workspace creation, and team invitations are being built as part of Milestone M1."
-            milestoneNote="Placeholder route: registration and onboarding flows will connect to /api/v1/auth/register in the next milestone."
-          />
-        }
-      />
-
+      {/* Public Informational Routes */}
       <Route
         path="/resources/guides"
         element={
@@ -38,7 +102,7 @@ export function AppRouter() {
             eyebrow="Resources"
             title="Research Guides"
             description="Practical methodology guides covering scholarly discovery, structured evidence extraction, and citation-verified literature reviews."
-            milestoneNote="Placeholder route: public editorial guide articles will be published here."
+            milestoneNote="Editorial guide articles for individual scholars."
           />
         }
       />
@@ -49,8 +113,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Resources"
             title="Documentation"
-            description="Technical documentation for workspace permissions, supported PDF and DOCX ingestion, and citation export formats."
-            milestoneNote="Placeholder route: developer and researcher documentation portal."
+            description="Reference guide for managing personal research projects, PDF uploads, and citation formats."
+            milestoneNote="Researcher documentation portal."
           />
         }
       />
@@ -61,8 +125,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Resources"
             title="My Research Blog"
-            description="Essays and engineering updates on hybrid scholarly retrieval, grounded citations, and transparent academic workflows."
-            milestoneNote="Placeholder route: editorial blog feed."
+            description="Notes on scholarly reading workflows, evaluation rigor, and product updates."
+            milestoneNote="Editorial blog feed."
           />
         }
       />
@@ -73,8 +137,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Resources"
             title="Help Center"
-            description="Guidance on document privacy, supported scholarly metadata providers, and institutional account administration."
-            milestoneNote="Placeholder route: searchable help articles."
+            description="Guidance on personal workspace privacy, supported PDF formats, and project organization."
+            milestoneNote="Searchable help articles."
           />
         }
       />
@@ -83,10 +147,10 @@ export function AppRouter() {
         path="/company/about"
         element={
           <PlaceholderRoutePage
-            eyebrow="Company"
+            eyebrow="About"
             title="About My Research"
-            description="My Research is built around evidence before eloquence, private-by-default workspaces, and transparent scholarly provenance."
-            milestoneNote="Placeholder route: company overview page."
+            description="My Research is built around evidence before eloquence, private-by-default personal workspaces, and transparent scholarly organization."
+            milestoneNote="Product overview page."
           />
         }
       />
@@ -97,8 +161,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Research Integrity"
             title="Evidence, Transparency & Accountability"
-            description="Every generated claim is designed to trace back to verified source passages, while keeping researchers fully accountable for scholarly conclusions."
-            milestoneNote="Placeholder route: detailed research integrity principles."
+            description="Designed so scholars remain in complete control of their sources, notes, and research conclusions."
+            milestoneNote="Research integrity principles."
           />
         }
       />
@@ -109,8 +173,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Legal"
             title="Privacy Policy"
-            description="Uploaded documents, conversations, and institutional collections are private by default and isolated per workspace."
-            milestoneNote="Placeholder route: formal privacy policy text pending legal review."
+            description="Uploaded documents, projects, and personal notes remain private to your individual workspace."
+            milestoneNote="Formal privacy policy overview."
           />
         }
       />
@@ -121,8 +185,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Legal"
             title="Terms of Service"
-            description="Terms governing personal workspaces, institutional licensing, and lawful handling of scholarly metadata and uploaded documents."
-            milestoneNote="Placeholder route: formal terms of service pending legal review."
+            description="Terms governing personal research workspaces and lawful handling of scholarly manuscripts."
+            milestoneNote="Formal terms of service overview."
           />
         }
       />
@@ -133,8 +197,8 @@ export function AppRouter() {
           <PlaceholderRoutePage
             eyebrow="Contact"
             title="Connect with My Research"
-            description="Reach out regarding university licensing, departmental workspaces, or scholarly partnerships."
-            milestoneNote="Placeholder route: contact inquiry submission will be enabled when backend services are connected."
+            description="Reach out with feedback or questions about your personal research workspace."
+            milestoneNote="Contact support information."
           />
         }
       />

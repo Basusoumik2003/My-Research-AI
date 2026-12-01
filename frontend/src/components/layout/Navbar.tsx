@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { LuArrowUpRight, LuMenu, LuX } from 'react-icons/lu';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { ExploreMegaMenu } from './navbar/ExploreMegaMenu';
 import { MobileNavigation } from './navbar/MobileNavigation';
 import { NavLink } from './navbar/NavLink';
@@ -18,6 +19,7 @@ export function Navbar() {
   const containerRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { state } = useWorkspace();
 
   const closeAll = useCallback(() => setActivePanel(null), []);
 
@@ -189,19 +191,19 @@ export function Navbar() {
             <Button
               variant="ghost"
               size="md"
-              onClick={() => handleNavigate('/sign-in')}
+              onClick={() => handleNavigate(state.isAuthenticated ? '/dashboard' : '/login')}
               className="px-3.5 !font-bold"
             >
-              Sign In
+              {state.isAuthenticated ? 'Dashboard' : 'Sign In'}
             </Button>
 
             <Button
               variant="primary"
               size="md"
-              onClick={() => handleNavigate('/get-started')}
+              onClick={() => handleNavigate(state.isAuthenticated ? '/dashboard' : '/register')}
               className="!font-bold"
             >
-              <span>Get Started</span>
+              <span>{state.isAuthenticated ? 'Open Workspace' : 'Get Started'}</span>
               <LuArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Button>
 

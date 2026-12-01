@@ -1,0 +1,13 @@
+# Default repository ownership
+* @engineering-leads
+
+# Engineering specifications
+/docs/ @engineering-leads @product-owners
+
+# Security-critical isolation, auth, migrations & infrastructure
+/backend/app/core/authorization.py @security-reviewers
+/backend/app/modules/identity/ @security-reviewers
+/backend/app/modules/tenancy/ @security-reviewers
+/backend/app/modules/audit/ @security-reviewers
+/backend/migrations/ @engineering-leads @security-reviewers
+/infra/ @platform-infra

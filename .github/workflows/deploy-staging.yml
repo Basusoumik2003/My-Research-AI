@@ -1,0 +1,15 @@
+name: Deploy — Staging
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging deployment pipeline placeholder
+        run: echo "Build containers, run Alembic migrations, and deploy API, Workers, and Frontend to staging."

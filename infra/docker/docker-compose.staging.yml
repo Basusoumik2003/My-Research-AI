@@ -1,0 +1,15 @@
+services:
+  api:
+    restart: unless-stopped
+    environment:
+      APP_ENV: staging
+      LOG_LEVEL: INFO
+  worker:
+    restart: unless-stopped
+    environment:
+      APP_ENV: staging
+      LOG_LEVEL: INFO
+    deploy:
+      replicas: 2
+  frontend:
+    restart: unless-stopped

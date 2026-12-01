@@ -1,0 +1,14 @@
+# Qdrant baseline server configuration
+log_level: INFO
+
+storage:
+  storage_path: /qdrant/storage
+  snapshots_path: /qdrant/snapshots
+  on_disk_payload: true
+
+service:
+  http_port: 6333
+  grpc_port: 6334
+  enable_tls: false
+
+telemetry_disabled: true

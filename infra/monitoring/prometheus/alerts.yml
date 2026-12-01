@@ -1,0 +1,34 @@
+groups:
+  - name: my-research-ai-operational-alerts
+    rules:
+      - alert: HighIngestionDeadLetterCount
+        expr: research_ai_worker_dlq_messages_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead-letter queue has failed ingestion/AI jobs"
+
+      - alert: CitationValidationFailureSpike
+        expr: rate(research_ai_citation_validation_failures_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated citation validation failures detected"
+
+      - alert: AuthorizationDenialSpike
+        expr: rate(research_ai_authz_denials_total[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spike in cross-tenant or unauthorized resource access denials"
+
+      - alert: ScholarlyProviderRateLimited
+        expr: rate(research_ai_provider_rate_limit_hits_total[5m]) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "External scholarly provider rate limits being hit repeatedly"

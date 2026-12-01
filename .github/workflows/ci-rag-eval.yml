@@ -1,0 +1,20 @@
+name: CI — RAG & Citation Evaluation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+
+jobs:
+  rag-evaluation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Placeholder gate until RAG pipeline and eval datasets are populated
+        run: echo "Configure backend/evals/runner.py once Epic E5 is implemented."

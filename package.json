@@ -1,0 +1,19 @@
+{
+  "name": "my-research-ai-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=frontend run dev",
+    "build": "npm --workspace=frontend run build",
+    "preview": "npm --workspace=frontend run preview",
+    "lint": "npm --workspace=frontend run lint",
+    "typecheck": "npm --workspace=frontend run typecheck",
+    "test": "npm --workspace=frontend run test"
+  },
+  "dependencies": {
+    "react-icons": "^5.7.0"
+  }
+}

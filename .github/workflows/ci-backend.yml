@@ -1,0 +1,30 @@
+name: CI — Backend & Workers
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci-backend.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+
+jobs:
+  backend-quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify pyproject.toml syntax
+        run: python -c "import tomllib; tomllib.load(open('pyproject.toml', 'rb'))"
+      # Enable once dependencies, migrations, and domain modules are implemented:
+      # - run: pip install -e ".[dev]"
+      # - run: ruff check .
+      # - run: mypy app workers
+      # - run: pytest tests/unit tests/integration tests/security tests/contracts tests/workers

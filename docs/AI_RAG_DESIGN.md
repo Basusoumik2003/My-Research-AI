@@ -2,7 +2,7 @@
 status: Draft for engineering review
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: AI and RAG Technical Design
-version: 1.0
+version: 1.2
 ---
 
 # 1. Objectives
@@ -127,6 +127,133 @@ sources
 The scope is constrained by user selection and server authorization. The
 model cannot grant itself access.
 
+## 6.1 Research Copilot Orchestrator and assistant workflows
+
+Expose exactly three assistant modes through one Research Copilot
+Orchestrator:
+
+| Mode | Workflow responsibility |
+| --- | --- |
+| `research` — Research Assistant | Discovery planning, external scholarly search, authorized private retrieval, paper analysis, source comparison, and evidence-grounded answers. |
+| `literature_review` — Literature Review Assistant | Review planning, multi-paper extraction, comparison matrices, thematic synthesis, conflicting findings, methodology/dataset comparison, and research-gap hypotheses. |
+| `academic_writing` — Academic Writing Assistant | Proposal and paper-section drafting, writing improvement, evidence-linked claims, citation/reference operations, and export preparation. |
+
+The orchestrator resolves the mode from the persisted conversation or
+the explicit mode on a stateless request. It validates user/project
+permissions and source scope before building a bounded plan from a
+server-maintained registry. It invokes only registered nodes and returns
+a typed result. An LLM may classify intent or propose node parameters,
+but tool permissions, source authorization, budget enforcement, retry
+policy, and final citation validation remain deterministic server-side
+controls. The user's selected conversation mode is authoritative:
+intent classification routes to the appropriate nodes within that mode.
+If the intent conflicts with the selected mode, ask for clarification or
+offer a new conversation in the other mode; never switch silently. The
+orchestrator is not an unrestricted autonomous agent.
+
+### Typed contracts
+
+The following language-neutral shapes define the contract; implement
+them as typed application schemas (for example Pydantic models) and
+version them with the API:
+
+``` text
+AssistantRequest {
+  assistant_mode: "research" | "literature_review" | "academic_writing",
+  conversation_id: UUID | null,
+  content: string,
+  source_scope: SourceScope
+}
+
+WorkflowState {
+  request_id: UUID,
+  assistant_mode: AssistantMode,
+  authorized_source_scope: AuthorizedSourceScope,  // server-derived
+  plan: BoundedCapabilityStep[],
+  evidence: EvidenceReference[],
+  token_budget_remaining: integer,
+  deadline_at: timestamp,
+  retry_counts: map<capability_id, integer>,
+  status: WorkflowStatus,
+  provenance: ProvenanceRecord[]
+}
+
+WorkflowResult {
+  assistant_mode: AssistantMode,
+  status: "completed" | "clarification_required" |
+          "insufficient_evidence" | "failed",
+  answer: string,
+  structured_result: {
+    kind: "research_answer" | "literature_review" | "academic_draft",
+    schema_version: string,
+    data: ModeSpecificResultData
+  } | null,
+  citation_ids: EvidenceId[],
+  limitations: string[],
+  provenance: ProvenanceRecord[]
+}
+```
+
+`source_scope` is untrusted input. Only the authorization
+layer can produce `authorized_source_scope`; workflow nodes cannot
+broaden it. Do not put credentials, raw authorization tokens, or
+unbounded private document text in state or logs. Evidence references
+must carry stable IDs and source type so external metadata, external
+full text, institution-shared documents, and user-private documents
+remain distinguishable.
+
+### Workflow composition
+
+Suggested LangGraph definitions are
+`research_assistant_graph.py`, `literature_review_graph.py`, and
+`academic_writing_graph.py`. These are proposed modules and are not
+present in the current repository implementation.
+
+- **Research Assistant:** intent/query planning -> discovery planner
+  and/or authorization-scoped hybrid retrieval -> deduplication and
+  reranking -> context assembly -> answer generation -> citation and
+  source verification.
+- **Literature Review Assistant:** validate selected corpus -> paper
+  analysis extraction -> evidence review/normalization -> matrix and
+  comparison -> thematic synthesis and conflict analysis -> optional
+  gap exploration -> citation validation. Gap output is explicitly a
+  hypothesis with corpus coverage, search date, supporting evidence,
+  counter-evidence, and limitations; it is not proof of absence.
+- **Academic Writing Assistant:** clarify audience, section, purpose,
+  style, and source scope when missing -> retrieve/assemble authorized
+  evidence -> draft or revise requested content -> verify each
+  source-backed claim -> format citations/references -> return an
+  editable draft with evidence links and limitations.
+
+Nodes reuse the provider-neutral retrieval, extraction, generation, and
+citation components defined elsewhere in this design. Discovery
+planning, paper analysis extraction, query planning, hybrid retrieval,
+reranking, context assembly, answer generation, literature extraction,
+literature synthesis, gap exploration, citation validation, writing
+generation, and source verification are internal capabilities, not
+additional user-facing assistants. There must be one shared
+authorization-aware retrieval path and one citation validation path;
+do not fork those implementations by mode.
+
+Every node has a typed input/output, explicit allowlisted capability
+permissions, timeout, token allocation, retry limit, idempotency
+behavior where side effects exist, and evidence requirements. Validate
+node output before passing it to the next node. Retry only transient
+failures, a bounded number of times; do not retry permanent permission,
+schema, or citation failures as if successful. If required information
+is missing, return `clarification_required`; if support is inadequate,
+return `insufficient_evidence` with the available limitations. Numeric
+timeouts, retry ceilings, and token budgets are runtime configuration
+decisions and must be set before production; no universal numeric
+values are assumed here.
+
+Persist assistant mode with the conversation and the final result with
+the message/provenance. Keep graph state ephemeral for synchronous work;
+use the existing worker execution boundary for long-running tasks. A
+durable checkpoint store is not assumed and requires a separate
+retention, authorization, deletion, and tenant-isolation design before
+adoption.
+
 # 7. Answer generation contract
 
 The answer generator receives: - User question. - Allowed source
@@ -209,19 +336,22 @@ direction.
 
 Avoid definitive statements such as "nobody has researched this."
 
-# 11. Agent orchestration
+# 11. Workflow orchestration and internal capabilities
 
-Use LangGraph or a similar explicit workflow engine for multi-step
-tasks. Start with deterministic workflows; add agent autonomy only where
-evaluation shows value.
+Use LangGraph for explicit multi-step workflows where appropriate.
+Orchestrate the three user-facing modes through the central Research
+Copilot Orchestrator described in section 6.1. Prefer deterministic
+transitions; do not introduce separate user-facing agents or
+unrestricted autonomous planning.
 
-Candidate agents: - Discovery planner. - Paper analysis extractor. -
-Literature synthesis agent. - Gap exploration agent. - Citation
-verifier. - Writing assistant.
-
-Each node has typed input/output, allowed tools, timeout, token budget,
-retry policy and evidence requirements. Tool permissions are enforced
-outside the model.
+Internal reusable nodes include discovery planning, paper analysis
+extraction, literature synthesis, gap exploration, citation
+verification, and writing generation. They are invoked only by
+registered workflow edges. Each node has typed input/output, explicit
+allowlisted tools, timeout, token budget, bounded retry policy, and
+evidence requirements. Tool permissions and private-data authorization
+are enforced outside the model. Citation/source verification and
+permission checks are mandatory before emitting results.
 
 # 12. Model strategy
 

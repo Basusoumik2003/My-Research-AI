@@ -2,7 +2,7 @@
 status: Draft for product and frontend implementation
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: Design System
-version: 1.0
+version: 1.2
 ---
 
 # 1. Purpose and design direction
@@ -163,9 +163,9 @@ mobile drawer.
 
 ## Application sidebar
 
-Overview; My Research; Discover Papers; Research Library; Research
-Copilot; Literature Review; Research Gap Analysis; Knowledge Graph;
-Writing Studio; References; Collaborators; Settings.
+Overview; My Research; Research Assistant; Literature Review
+Assistant; Academic Writing Assistant; Discover Papers; Research
+Library; Knowledge Graph; References; Collaborators; Settings.
 
 Institution administrators may additionally see Institution Overview,
 Departments, Research Groups, Members, Shared Libraries, Usage &
@@ -173,6 +173,25 @@ Billing, and Audit & Security.
 
 Always show current workspace/project context. Use icon plus text, not
 icon alone. Only show administrative navigation when authorized.
+
+### Assistant entry points and selection
+
+The authenticated workspace has exactly three primary assistant entry
+points: **Research Assistant**, **Literature Review Assistant**, and
+**Academic Writing Assistant**. Present them in one clearly labeled
+assistant group and use a single shared conversation/workspace shell.
+Discovery, library, reference, and knowledge-graph screens remain
+product work areas, not additional assistants. Research-gap exploration
+belongs inside Literature Review Assistant, not in a separate assistant
+navigation item.
+
+The selector must show each mode's purpose and current availability.
+Capabilities may be staged by release; an unavailable mode must explain
+that it is not yet available and must not silently route to another
+mode. A conversation uses one mode for its lifetime; changing mode
+starts a new conversation so history and response expectations remain
+clear. Always show the active assistant name, selected project, and
+source scope before submission.
 
 # 8. Core component specifications
 
@@ -227,13 +246,50 @@ focused reader and separate AI bottom sheet/tab.
 
 ## Research Copilot
 
-Distinguish user and AI messages; show selected source scope before
-submission; display inline citations and a source panel; open the
-correct document page or external landing page; label source type
-(external metadata, external full text, private project document,
-institution-shared document); support insufficient-evidence and
-conflicting-evidence states; keep provenance visible when
-copying/exporting.
+Research Copilot is the shared workspace and orchestration surface for
+the three assistant modes, not a fourth assistant. Distinguish user and
+AI messages; show the selected mode and source scope before submission;
+display inline citations and a source panel; open the correct document
+page or external landing page; label source type (external metadata,
+external full text, private project document, institution-shared
+document); support insufficient-evidence and conflicting-evidence
+states; keep provenance visible when copying/exporting.
+
+| Assistant mode | Purpose shown in the selector | Empty state |
+| --- | --- | --- |
+| Research Assistant (`research`) | Discover and understand papers; ask evidence-grounded questions across authorized sources. | "Search scholarly sources, choose a project library, or ask a question about selected papers." |
+| Literature Review Assistant (`literature_review`) | Extract, compare, and synthesize evidence across a selected paper set. | "Choose papers or a project collection to build an evidence-backed literature review." |
+| Academic Writing Assistant (`academic_writing`) | Draft and improve academic content with traceable evidence and references. | "Choose a writing goal and authorized sources to start an evidence-linked draft." |
+
+Show loading progress at workflow milestones without exposing internal
+agent/node terminology as additional product assistants. For streamed
+responses, announce new content accessibly and keep citations attached
+to the relevant result. On completion, display structured result
+sections, sources, limitations, and provenance.
+
+Required states across all modes:
+
+- **Clarification required:** ask one focused question at a time; retain
+  the selected mode and authorized scope while waiting.
+- **Streaming/loading:** show current activity, cancel where supported,
+  prevent duplicate submissions, and announce progress to assistive
+  technology.
+- **Insufficient evidence:** state that evidence was inadequate and
+  offer safe next steps such as broadening the user's selected sources;
+  never imply the model can grant itself access.
+- **Conflicting evidence:** show both sides with source links and avoid
+  presenting a forced consensus.
+- **Permission denied:** explain that the selected source is
+  inaccessible without revealing private resource existence or content.
+- **Error/timeout/budget limit:** provide an actionable retry or
+  recovery path, preserve the user's draft/input, and do not display a
+  success-shaped partial result.
+- **Research-gap result:** label it as a potential gap within the
+  selected corpus, show scope/search date and counter-evidence, and
+  state that it is not proof no prior research exists.
+- **Academic draft:** visually distinguish generated draft text from
+  verified source passages; make citations and evidence links available
+  for review before export.
 
 ## Citation/evidence block
 
@@ -270,9 +326,10 @@ collaboration; small coral hand-drawn accents. Never put critical text
 over busy imagery without contrast protection.
 
 Homepage order: 1. Hero. 2. Academic discovery. 3. Private research
-workspace. 4. Research Copilot. 5. Literature review. 6. Research
-intelligence and knowledge graph. 7. Institutional solutions. 8. Trust,
-privacy and research integrity. 9. Final CTA. 10. Footer.
+workspace. 4. Three-assistant suite (Research Assistant, Literature
+Review Assistant, Academic Writing Assistant). 5. Research intelligence
+and knowledge graph. 6. Institutional solutions. 7. Trust, privacy and
+research integrity. 8. Final CTA. 9. Footer.
 
 Imagery: authentic academic scenes---researchers reading papers,
 laboratories, university libraries, group collaboration, conferences,

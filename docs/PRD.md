@@ -2,7 +2,7 @@
 status: Draft for engineering review
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: Product Requirements Document
-version: 1.0
+version: 1.2
 ---
 
 # 1. Product overview
@@ -94,7 +94,12 @@ institutional policy.
     and document status.
 -   PDF and DOCX ingestion; OCR path for scanned documents.
 -   Private RAG over authorized project documents.
--   Research Copilot with multi-document Q&A.
+-   One Research Copilot Orchestrator and exactly three user-facing
+    assistant modes: Research Assistant, Literature Review Assistant,
+    and Academic Writing Assistant. P0 launches the orchestrator and
+    evidence-grounded Research Assistant; the other modes remain
+    visible as planned entry points until their staged capabilities are
+    delivered.
 -   Evidence citations containing document/paper identity, page,
     section, and passage reference where available.
 -   Basic usage metering, audit events, and operational monitoring.
@@ -110,14 +115,23 @@ institutional policy.
 -   Collaboration, supervisor comments, and shared collections.
 -   Institutional administration, department/group structure, SSO
     integration, and usage analytics.
--   Research writing workspace with evidence-linked drafts.
+-   Literature Review Assistant workflows for structured extraction,
+    comparison matrices, evidence-backed synthesis, and initial
+    corpus-scoped research-gap hypotheses.
+-   Academic Writing Assistant workspace with evidence-linked drafts,
+    citation insertion and formatting, and export-ready documents.
 
 ## 3.3 Advanced release (P2)
 
 -   Research knowledge graph.
--   Potential research-gap analysis across a defined corpus.
--   Research trend analysis.
--   Configurable multi-agent workflows.
+-   Expanded Research Gap Analysis within the Literature Review
+    Assistant, presented as hypothesis generation across a defined
+    corpus.
+-   Research trend analysis across defined and adequately sourced
+    corpora.
+-   Configurable composition of bounded internal workflow nodes; this
+    does not create additional user-facing assistants or unrestricted
+    autonomous agents.
 -   Advanced institution analytics and dedicated deployment options.
 
 ## 3.4 Out of scope for initial release
@@ -145,6 +159,11 @@ institutional policy.
     processed, or failed.
 8.  User asks questions in Research Copilot and opens citations in the
     source document.
+
+Assistant-mode selection is available from the Research Copilot
+workspace. The Research Assistant handles this P0 question-and-discovery
+journey. The other two modes use the same permission-checked
+orchestration boundary as their P1 capabilities become available.
 
 ## 4.2 Institutional onboarding
 
@@ -176,7 +195,8 @@ institutional policy.
 
 ## 4.4 Literature review workflow
 
-1.  Researcher selects a project and a set of papers.
+1.  Researcher selects Literature Review Assistant, a project, and a
+    set of papers.
 2.  System extracts structured evidence per paper.
 3.  Researcher reviews and corrects extracted fields.
 4.  System builds a comparison matrix.
@@ -184,6 +204,41 @@ institutional policy.
     limitation.
 6.  Draft paragraphs include evidence references and are editable.
 7.  Export includes a bibliography and provenance metadata.
+
+## 4.5 Academic writing workflow
+
+1.  Researcher selects Academic Writing Assistant and a project or
+    authorized source scope.
+2.  Researcher requests a proposal, paper section, or improvement to
+    existing academic prose and supplies any required context.
+3.  The orchestrator asks for clarification when key writing context or
+    evidence scope is missing.
+4.  The writing workflow drafts or revises content using authorized,
+    verified evidence; unsupported claims are marked or omitted.
+5.  Citations are validated against the evidence set and formatted
+    using a supported style.
+6.  Researcher reviews and edits the draft before export; the system
+    does not submit or publish work autonomously.
+
+## 4.6 Assistant modes and boundaries
+
+The product has exactly three primary user-facing assistants. They are
+modes of one Research Copilot experience, not separate autonomous
+agents or independently deployed services:
+
+| Assistant mode | Primary responsibilities | Boundary |
+| --- | --- | --- |
+| Research Assistant (`research`) | External scholarly discovery, private-library search, topic exploration, paper summaries and analysis, author/publication insights, evidence-grounded Q&A, and source comparison. | Uses the selected source scope; private sources require server-side authorization. |
+| Literature Review Assistant (`literature_review`) | Review planning, multi-paper extraction and comparison, thematic synthesis, research-gap hypotheses, conflicting findings, and methodology/dataset comparison. | Gap statements describe potential gaps in the selected corpus, not proof that no research exists. |
+| Academic Writing Assistant (`academic_writing`) | Proposal and academic drafting, paper-section support, citation insertion/formatting, reference management, evidence-linked writing, editing, and export-ready documents. | Researcher reviews all generated work; factual claims and citations must be evidence-backed. |
+
+The Research Copilot Orchestrator selects or confirms the mode,
+creates a bounded plan, and routes to deterministic workflows and
+reusable internal capabilities. Clarification is requested when intent,
+scope, or required inputs are ambiguous. The LLM does not grant tool
+permissions, change authorization scope, or execute arbitrary tools.
+Mode availability and feature depth follow P0/P1/P2 delivery; staged
+availability does not add or rename user-facing assistants.
 
 # 5. Functional requirements
 
@@ -258,6 +313,14 @@ institutional policy.
   FR-015                  Collaboration           Invite members and
                                                   assign project-scoped
                                                   roles
+  FR-016                  Assistant orchestration Exactly three
+                                                  assistant modes route
+                                                  through a bounded,
+                                                  permission-checked
+                                                  orchestrator; results
+                                                  preserve mode,
+                                                  provenance, evidence,
+                                                  and limitations
   -----------------------------------------------------------------------
 
 # 6. Non-functional requirements
@@ -274,6 +337,10 @@ institutional policy.
     latency separately.
 -   **Scalability:** workers scale independently from API instances;
     ingestion jobs are idempotent and retryable.
+-   **AI execution control:** workflows use allowlisted internal
+    capabilities, server-enforced source permissions, configurable
+    token/time limits, bounded retries, and observable terminal states;
+    no unrestricted autonomous execution.
 -   **Observability:** structured logs, metrics, traces, queue depth,
     connector health, and model cost.
 -   **Accessibility:** target WCAG 2.2 AA for core workflows.

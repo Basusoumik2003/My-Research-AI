@@ -2,7 +2,7 @@
 status: Draft for engineering review
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: System Architecture
-version: 1.0
+version: 1.2
 ---
 
 # 1. Architecture goals
@@ -14,6 +14,10 @@ version: 1.0
 -   Start with a modular monolith and asynchronous workers.
 -   Keep provider, model, vector database, and object storage
     integrations replaceable.
+-   Present exactly three user-facing assistant modes through one
+    Research Copilot Orchestrator; keep capability execution bounded,
+    deterministic where possible, and permission-checked outside the
+    LLM.
 
 # 2. High-level architecture
 
@@ -26,8 +30,12 @@ Web Client (React + TypeScript)
         +-- Project & Collaboration Module
         +-- Discovery Module ---- Academic Provider Adapters
         +-- Library & Document Module
-        +-- RAG / Copilot Module
-        +-- Literature Review Module
+        +-- Research Copilot Orchestrator
+        |     +-- Research Assistant workflow
+        |     +-- Literature Review Assistant workflow
+        |     +-- Academic Writing Assistant workflow
+        +-- Reusable discovery, retrieval, literature, citation
+        |   and writing capabilities
         +-- Citation / Export Module
         +-- Subscription / Usage Module
         +-- Institution Admin Module
@@ -66,12 +74,104 @@ scaling, reliability, or team-ownership reason.
   Documents           Upload, versions, object storage, lifecycle
   Ingestion           Parsing, OCR, extraction, chunking, embeddings
   Retrieval           Dense/sparse search, filters, fusion, reranking
-  Copilot             Query planning, context assembly, answer generation
+  Copilot             Mode routing, bounded plans, workflow state,
+                      execution controls, and structured results
   Literature          Extraction schemas, comparison matrices, synthesis
   Citations           Source resolution, formatting, export
   Usage               Quotas, metering, cost attribution
   Institution admin   Departments, groups, SSO configuration, reports
   Audit               Security-relevant events and administrative actions
+
+## 3.3 Research Copilot orchestration
+
+The Research Copilot Orchestrator is an application-layer coordinator
+inside the FastAPI modular monolith. It is not a new microservice and
+does not replace the domain modules. It accepts a typed request and
+conversation context, resolves the selected `assistant_mode`, checks
+the caller and source scope through existing authorization services,
+creates a bounded execution plan, and invokes only registered
+workflows/capabilities.
+
+The three public modes map to explicit workflows:
+
+| Mode | Workflow | Main responsibilities |
+| --- | --- | --- |
+| `research` | Research Assistant | Discovery, authorized private/external search, paper analysis, evidence-grounded answers, and source comparison. |
+| `literature_review` | Literature Review Assistant | Planning, structured extraction, comparison matrix, thematic synthesis, conflict analysis, and research-gap hypotheses. |
+| `academic_writing` | Academic Writing Assistant | Evidence-linked proposal/section drafting, citation and reference handling, writing improvement, and export preparation. |
+
+Suggested LangGraph workflow modules are
+`research_assistant_graph.py`, `literature_review_graph.py`, and
+`academic_writing_graph.py`, routed by the orchestrator. These are
+implementation targets, not files that currently exist. Internal
+capabilities remain reusable workflow nodes/services, including
+discovery planning, paper analysis extraction, query planning, hybrid
+retrieval, reranking, context assembly, answer generation, literature
+extraction/synthesis, gap exploration, citation validation, writing
+generation, and source verification. A capability is not a user-facing
+assistant and must not duplicate shared retrieval, extraction, or
+citation logic.
+
+### Request, state, and result lifecycle
+
+1. Validate identity, conversation membership, project/workspace
+   access, and requested source scope before retrieval or tool access.
+2. Resolve the conversation's persisted assistant mode. For stateless
+   requests, require the caller's explicit mode.
+3. If intent, source scope, selected papers, or required writing context
+   is ambiguous, or the requested task conflicts with the selected
+   mode, return a clarification-needed result without invoking
+   unauthorized capabilities. Do not silently switch a conversation's
+   assistant mode.
+4. Build a typed, bounded plan from a server-maintained capability
+   registry and the mode-specific workflow. The model may help classify
+   intent or draft parameters, but cannot create tools, broaden scope,
+   authorize access, or bypass policy.
+5. Execute nodes with typed inputs/outputs and workflow state carrying
+   request/conversation IDs, assistant mode, authorized source IDs,
+   validated evidence references, deadlines, retry counts, and
+   provenance. Do not treat client-supplied state as trusted.
+6. Apply configured per-request token and wall-clock budgets,
+   per-node timeouts, concurrency/rate limits, and bounded retries for
+   transient failures only. Do not retry authorization, validation, or
+   other permanent errors. Numeric budgets are deployment policy and
+   remain an explicit configuration decision.
+7. Validate evidence and citation IDs against the retrieved,
+   still-authorized evidence set; validate source locations against
+   stored metadata; then return a structured result and limitations.
+   If evidence is insufficient or conflicting, say so. Research-gap
+   output is a hypothesis scoped to the corpus, never proof of absence.
+8. Persist conversation/message results and provenance using existing
+   conversation and message records. Keep ephemeral graph state in
+   memory for synchronous requests; if durable asynchronous workflow
+   state is later required, define its lifecycle and tenant isolation
+   before adding storage.
+
+The orchestrator owns correlation, workflow selection, budget
+accounting, retries, terminal status, and observability. Domain
+capabilities own their specific business behavior. Authorization is
+provided by server-side policy services and enforced before each
+private-data operation; an LLM output is never an authorization
+decision.
+
+### Reliability, streaming, and observability
+
+Use the existing API process for bounded interactive work and the
+existing worker process/queue for work that exceeds the interactive
+request budget. Do not hold an API request open for long-running
+ingestion or generation. Stream progress and generated content where
+supported; every terminal path must emit completion or a structured
+error, and disconnected clients must not bypass cancellation or budget
+controls. Retries must be bounded and idempotent where side effects
+exist.
+
+Record assistant mode, workflow/node name, status, duration, retry
+count, token usage, model/provider versions, retrieval/citation
+validation outcomes, and correlation IDs. Attribute usage to the
+authorized user/workspace/project. Do not log prompts or private source
+text by default. Alert on budget exhaustion, repeated node failures,
+authorization denials, citation-validation failures, and provider
+outages.
 
 # 4. Data domains and storage responsibilities
 

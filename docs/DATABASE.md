@@ -2,7 +2,7 @@
 status: Draft for engineering review
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: Database Design and ERD
-version: 1.0
+version: 1.2
 ---
 
 # 1. Database principles
@@ -249,9 +249,19 @@ justifies it.
 -   `workspace_id UUID FK`
 -   `project_id UUID NULL FK`
 -   `user_id UUID FK`
+-   `assistant_mode TEXT NOT NULL DEFAULT 'research'` --- `research`,
+    `literature_review`, or `academic_writing`; enforce with a database
+    check constraint or a shared enum
 -   `title TEXT`
 -   `source_scope JSONB`
 -   `created_at`, `updated_at`
+
+Assistant mode belongs to the conversation because a conversation uses
+one primary assistant mode for its lifetime. Starting a different mode
+creates a new conversation; do not infer mode from message text or add
+one assistant/agent row per capability. The mode value selects a
+workflow only. It is not an authorization grant and cannot widen the
+workspace, project, or source scope.
 
 ### `messages`
 
@@ -259,10 +269,23 @@ justifies it.
 -   `conversation_id UUID FK`
 -   `role TEXT`
 -   `content TEXT`
+-   `structured_result JSONB NULL` --- versioned mode-specific result
+    object (`kind`, `schema_version`, and `data`); absent for legacy
+    messages or plain-text responses
+-   `provenance JSONB NULL` --- retrieval/workflow/model/prompt version
+    and execution provenance needed to reproduce or audit the result;
+    do not store credentials or raw private source text here
 -   `model_provider TEXT NULL`
 -   `model_name TEXT NULL`
 -   `prompt_version TEXT NULL`
 -   `created_at`
+
+`content` remains the user-visible text. `structured_result` carries
+typed assistant output without encoding JSON into the text field.
+Evidence passages and citation targets continue to use the existing
+`citations` relationship; provenance records stable source/evidence
+references and version/configuration identifiers rather than duplicating
+private document content.
 
 ### `citations`
 
@@ -281,6 +304,15 @@ justifies it.
 Enforce a constraint that each citation resolves to at least one valid
 source target. External metadata-only records must not pretend to have a
 full-text passage.
+
+Workflow execution state is not added as a new table in this logical
+schema. Persist the final assistant mode and message/provenance on the
+existing conversation and message records. Keep short-lived orchestration
+state in the request/worker execution context; if durable resumable
+workflow state becomes a demonstrated requirement, specify retention,
+tenant isolation, encryption, and deletion behavior before proposing a
+schema change. Never persist credentials or treat model-produced state
+as authoritative.
 
 ## Literature review, notes and usage
 
@@ -388,6 +420,29 @@ Index (`organization_id`, `created_at`) for audit and usage.
 7.  Audit records are retained according to contract and applicable law.
 
 # 7. Migration and validation checklist
+
+## Assistant-mode migration and compatibility
+
+-   Add `conversations.assistant_mode` as non-null with a database
+    default of `research`; backfill existing conversations to
+    `research` in the same or a preceding migration.
+-   Add nullable `messages.structured_result` and
+    `messages.provenance` JSONB columns. Existing messages remain valid
+    with null values; new structured results include a `kind` and
+    `schema_version` so readers can evolve them deliberately.
+-   Constrain values to `research`, `literature_review`, and
+    `academic_writing`; keep application validation and database
+    constraints aligned.
+-   The migration is additive and does not change ownership, foreign
+    keys, source scope, message IDs, or citation relationships. No
+    existing message content is rewritten.
+-   Roll out readers that accept the three values before clients start
+    sending the two new modes. Older clients that omit the field
+    continue to create Research Assistant conversations through the
+    default.
+-   Do not add a separate assistant, agent, or workflow table for this
+    change. No index is required unless measured query patterns justify
+    filtering conversations by mode.
 
 -   All tenant-owned tables have a defined scope and access policy.
 -   Foreign keys and uniqueness rules are tested.

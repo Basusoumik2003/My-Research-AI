@@ -2,7 +2,7 @@
 status: Initial implementation backlog
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: Engineering Tasks and Delivery Roadmap
-version: 1.0
+version: 1.2
 ---
 
 # 1. Delivery strategy
@@ -41,18 +41,36 @@ PostgreSQL, Qdrant, Redis and object storage.
   M3 Library & ingestion  Secure upload and       Supported PDFs indexed
                           document indexing       with status
 
-  M4 Private RAG          Hybrid retrieval and    Evaluation baseline
-                          cited answers           achieved
-
-  M5 Literature tools     Structured extraction   Researcher can
-                          and matrix              verify/edit/export
-
-  M6 Institution          Departments, groups,    Tenant admin workflows
+  M4 Copilot and RAG      Bounded orchestration,   Research Assistant
+                          Research Assistant,     returns permission-
+                          hybrid retrieval and    checked cited answers
+                          cited answers
+  M5 Literature tools     Literature Review       Researcher can
+                          Assistant: extraction,  verify/edit/export
+                          synthesis and matrix
+  M6 Academic writing    Evidence-linked          Researcher reviews
+                          Academic Writing         and exports drafts
+                          Assistant
+  M7 Institution          Departments, groups,    Tenant admin workflows
   workflows               admin and usage         work
-
-  M7 Hardening            Security, load, backup, Production readiness
+  M8 Hardening            Security, load, backup, Production readiness
                           deletion and billing    review passed
   -----------------------------------------------------------------------
+
+The three assistant names and modes are fixed across releases:
+Research Assistant (`research`), Literature Review Assistant
+(`literature_review`), and Academic Writing Assistant
+(`academic_writing`). A single mode selector is the only assistant
+entry-point set. Mode availability and capability depth are delivered
+incrementally; do not create extra assistant navigation entries.
+
+Release alignment: P0 delivers the orchestrator contract, conversation
+mode persistence, bounded Research Assistant workflow, and shared
+evidence controls. P1 delivers structured literature review workflows,
+initial corpus-scoped gap hypotheses, and evidence-linked academic
+writing. P2 expands research-gap/trend analysis and configurable
+composition of bounded internal workflow nodes. None of these phases
+introduces unrestricted agents or a fourth assistant.
 
 # 3. Work breakdown
 
@@ -129,7 +147,7 @@ PostgreSQL, Qdrant, Redis and object storage.
 -   [ ] Add delete propagation to DB, Qdrant and object storage.
 -   [ ] Test duplicate uploads and worker idempotency.
 
-## Epic E5 --- Private RAG and Research Copilot
+## Epic E5 --- Research Assistant and Copilot orchestration (P0)
 
 -   [ ] Implement project-authorized retrieval scope.
 -   [ ] Implement dense retrieval.
@@ -138,29 +156,74 @@ PostgreSQL, Qdrant, Redis and object storage.
 -   [ ] Integrate reranker and benchmark it.
 -   [ ] Implement context assembly with evidence IDs.
 -   [ ] Implement query intent classification.
+-   [ ] Define typed assistant request, workflow state, node, and
+    result contracts with the three allowed `assistant_mode` values.
+-   [ ] Add additive migration for `conversations.assistant_mode` and
+    nullable `messages.structured_result`/`messages.provenance`;
+    default/backfill existing conversations to `research` and test
+    tenant/project isolation and legacy message reads remain unchanged.
+-   [ ] Add API mode selection on conversation creation and stateless
+    answer requests; resolve message mode from the persisted
+    conversation.
+-   [ ] Implement the central orchestrator with a server-maintained
+    capability allowlist, bounded execution plan, clarification state,
+    budget/deadline enforcement, transient-only bounded retries, and
+    structured terminal results.
+-   [ ] Implement `research_assistant_graph.py` using shared discovery,
+    retrieval, reranking, context, generation, and citation services.
 -   [ ] Implement answer generation with structured citations.
 -   [ ] Validate citation IDs and source permissions.
 -   [ ] Persist conversations and messages.
 -   [ ] Implement streaming or asynchronous response delivery.
+-   [ ] Emit mode-aware workflow status, structured results, terminal
+    errors, and correlation/provenance metadata.
 -   [ ] Add source viewer links with page navigation.
 -   [ ] Add insufficient-evidence abstention.
 -   [ ] Add prompt-injection tests using adversarial PDFs.
 -   [ ] Add model and prompt version provenance.
+-   [ ] Add tests proving the model cannot add tools, widen scope, or
+    bypass server authorization and execution limits.
 
-## Epic E6 --- Literature review
+## Epic E6 --- Literature Review Assistant (P1; gap expansion P2)
 
 -   [ ] Define structured paper extraction schema.
+-   [ ] Implement `literature_review_graph.py` through the central
+    orchestrator, reusing shared extraction and citation validation.
 -   [ ] Extract objective, methodology, dataset, metrics, findings,
     limitations and future work.
 -   [ ] Preserve evidence passage/page for each extracted field.
 -   [ ] Add human verification/correction workflow.
 -   [ ] Build comparison matrix UI/API.
 -   [ ] Add theme-based synthesis.
+-   [ ] Identify conflicting findings and compare methodologies and
+    datasets with evidence references.
+-   [ ] Add initial corpus-scoped research-gap hypotheses with
+    supporting/counter-evidence and explicit coverage limitations.
+-   [ ] Extend gap/trend exploration in P2; report hypotheses, never
+    proof that no prior research exists.
 -   [ ] Export matrix to CSV.
 -   [ ] Export references to BibTeX and RIS.
 -   [ ] Add APA/IEEE formatting after style requirements are confirmed.
 
-## Epic E7 --- Institution administration
+## Epic E7 --- Academic Writing Assistant (P1)
+
+-   [ ] Define typed writing request/result contracts and clarify
+    required audience, section, style, source scope, and purpose.
+-   [ ] Implement `academic_writing_graph.py` through the central
+    orchestrator using shared retrieval, source verification, and
+    citation services.
+-   [ ] Draft proposals and requested academic paper sections as
+    editable, evidence-linked drafts.
+-   [ ] Support introduction, methodology, results, and discussion
+    assistance when source evidence and user-provided context permit.
+-   [ ] Insert/format citations and manage references without
+    fabricating source metadata.
+-   [ ] Add export-ready document generation after output formats and
+    styling requirements are confirmed.
+-   [ ] Require researcher review; do not implement autonomous
+    submission or publication.
+
+## Epic E8 --- Institution administration
 
 -   [ ] Create institution settings.
 -   [ ] Manage departments and research groups.
@@ -173,7 +236,7 @@ PostgreSQL, Qdrant, Redis and object storage.
 -   [ ] Add institution-level retention settings.
 -   [ ] Add tenant isolation acceptance tests.
 
-## Epic E8 --- Usage, subscriptions and billing
+## Epic E9 --- Usage, subscriptions and billing
 
 -   [ ] Define metered units: tokens, embeddings, storage, ingestion,
     connector calls.
@@ -185,9 +248,11 @@ PostgreSQL, Qdrant, Redis and object storage.
 -   [ ] Add usage export and cost reporting.
 -   [ ] Add alert thresholds for abnormal usage.
 
-## Epic E9 --- Security, quality and production readiness
+## Epic E10 --- Security, quality and production readiness
 
 -   [ ] Threat model tenant and document access.
+-   [ ] Threat-model orchestration state, tool allowlists, prompt
+    injection, mode routing, cancellation, and budget exhaustion.
 -   [ ] Add dependency and container vulnerability scanning.
 -   [ ] Add backup and restore test.
 -   [ ] Add data export and deletion workflow.
@@ -195,10 +260,32 @@ PostgreSQL, Qdrant, Redis and object storage.
 -   [ ] Add load tests for search, ingestion and chat.
 -   [ ] Add retrieval evaluation dataset and baseline.
 -   [ ] Add citation validity evaluation.
+-   [ ] Evaluate each assistant mode for groundedness, structured
+    result validity, abstention/clarification, and permission
+    enforcement.
+-   [ ] Add per-mode workflow latency, token/cost, retry, failure, and
+    citation-validation observability without logging private prompts
+    or document text by default.
 -   [ ] Add incident response and provider outage runbooks.
 -   [ ] Complete privacy, copyright and provider terms review.
 -   [ ] Complete accessibility review.
 -   [ ] Complete production readiness review.
+
+### Dependency and delivery gates
+
+-   E5 depends on identity/tenancy and project authorization (E1/E2),
+    discovery (E3), and document ingestion (E4) for private-source
+    workflows. Public/external discovery-only slices may be developed
+    while private RAG prerequisites are in progress.
+-   E6 and E7 depend on the E5 mode/result contracts, orchestrator,
+    shared evidence/citation validation, and the relevant project/source
+    authorization. They reuse E5 services rather than duplicating them.
+-   P2 gap/trend expansion depends on evaluated P1 extraction and
+    synthesis, adequate corpus provenance, and explicit coverage
+    reporting.
+-   Each mode must pass its own behavior, citation, permission,
+    evaluation, and observability gates before that mode's capabilities
+    are advertised as available.
 
 # 4. Suggested sprint sequence
 
@@ -213,10 +300,11 @@ unit, not a guaranteed delivery estimate.
   4        Library, signed upload, object storage
   5        PDF parsing, chunking, ingestion workers
   6        Embeddings, Qdrant, scoped retrieval
-  7        Hybrid retrieval, reranking, cited chat
-  8        Evaluation, source viewer, hardening
-  9        Literature extraction and comparison matrix
-  10       Institution administration and usage metering
+  7        Hybrid retrieval, reranking, orchestrator, Research Assistant
+  8        Evaluation, source viewer, streaming, hardening
+  9        Literature Review Assistant, extraction and comparison
+  10       Academic Writing Assistant and evidence-linked drafts
+  11       Institution administration and usage metering
 
 Actual duration depends on team size, SSO requirements, document
 complexity, security review and provider approvals.

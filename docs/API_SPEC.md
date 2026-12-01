@@ -2,7 +2,7 @@
 status: Draft for engineering review
 subtitle: Unified AI-Powered Research Intelligence Platform
 title: API Specification
-version: 1.0
+version: 1.2
 ---
 
 # 1. API conventions
@@ -230,6 +230,45 @@ Response:
 
 # 7. Research Copilot and RAG
 
+## 7.1 Assistant mode and orchestration contract
+
+The Research Copilot API exposes exactly three user-facing modes:
+
+| `assistant_mode` | User-facing name | Workflow |
+| --- | --- | --- |
+| `research` | Research Assistant | Discovery, authorized library search, paper analysis, evidence-grounded answers, and source comparison |
+| `literature_review` | Literature Review Assistant | Review planning, structured extraction, comparison, synthesis, conflict analysis, and corpus-scoped gap hypotheses |
+| `academic_writing` | Academic Writing Assistant | Evidence-linked academic drafting, citation/reference handling, writing improvement, and export preparation |
+
+`assistant_mode` is selected when creating a conversation and persisted
+on that conversation. A conversation remains in that mode; to change
+modes, create a new conversation. For backward compatibility, clients
+that omit the field when creating a conversation receive `research`.
+Stateless `/research/answer` requests must include the field. A message
+request uses the stored conversation mode and must not silently switch
+it. The mode is routing metadata, never an authorization grant.
+
+The orchestrator validates identity, conversation access, project
+membership, and source scope server-side before invoking internal
+capabilities. It routes only to registered workflows, applies configured
+token/time budgets and bounded retries, and validates citations against
+authorized retrieved evidence before returning results. The model cannot
+grant tools or expand source permissions. If required intent or scope is
+ambiguous, return a clarification-needed state; do not guess an
+authorization decision or silently switch the conversation's selected
+mode. If a request does not fit its selected mode, ask the client to
+clarify or start a new conversation in the other mode.
+
+Assistant-specific output may include a `structured_result` object
+whose `kind` is `research_answer`, `literature_review`, or
+`academic_draft`, matching the selected mode, with a `schema_version`
+and typed `data` payload. The common response
+continues to expose `answer`, `citations`, `limitations`, and
+`provenance`. Structured fields are additive and must retain stable
+evidence IDs; clients should handle absent optional result details.
+Literature gap findings must be labeled as hypotheses and scoped to the
+selected corpus.
+
   Method   Endpoint                                      Purpose
   -------- --------------------------------------------- ----------------------------------------
   POST     `/projects/{project_id}/conversations`        Create conversation
@@ -238,6 +277,34 @@ Response:
   GET      `/conversations/{conversation_id}/messages`   List messages
   POST     `/research/answer`                            Stateless research question, if needed
   POST     `/research/compare`                           Compare selected papers/documents
+
+Create conversation request:
+
+``` json
+{
+  "title": "Methods in explainable clinical AI",
+  "assistant_mode": "literature_review",
+  "source_scope": {
+    "private_project_documents": true,
+    "external_discovery": false,
+    "selected_paper_ids": ["paper-uuid-1", "paper-uuid-2"]
+  }
+}
+```
+
+`assistant_mode` accepts only `research`, `literature_review`, or
+`academic_writing`. `source_scope` is validated and normalized by the
+server; client-provided IDs do not imply access.
+
+Create conversation response:
+
+``` json
+{
+  "conversation_id": "uuid",
+  "assistant_mode": "literature_review",
+  "status": "created"
+}
+```
 
 Example message request:
 
@@ -261,8 +328,17 @@ Response:
 ``` json
 {
   "message_id": "uuid",
+  "assistant_mode": "literature_review",
   "status": "completed",
   "answer": "The selected studies use different evaluation approaches...",
+  "structured_result": {
+    "kind": "literature_review",
+    "schema_version": "1",
+    "data": {
+      "comparison_dimensions": ["evaluation method"],
+      "findings": []
+    }
+  },
   "citations": [
     {
       "citation_id": "uuid",
@@ -277,14 +353,64 @@ Response:
   "limitations": [],
   "provenance": {
     "retrieval_version": "hybrid-v1",
-    "prompt_version": "research-answer-v1"
+    "prompt_version": "literature-review-v1"
   }
 }
 ```
 
-For long-running generation, return a job or stream events using SSE. Do
-not hold an API request open during long ingestion or report-generation
-workflows.
+The `structured_result.data` schema is mode-specific and versioned with
+the API contract. `research_answer` may contain findings or comparisons;
+`literature_review` may contain paper extractions, matrix rows, themes,
+conflicts, and corpus-scoped gap hypotheses; `academic_draft` may
+contain draft sections and their evidence/reference map. Each factual
+claim or extracted field must retain citation/evidence references where
+available. Writing output is a draft for researcher review, not
+automatic submission or publication.
+
+For supported interactive generation, SSE events use a stable envelope
+with `event_id`, `conversation_id`, `message_id`, `assistant_mode`,
+`status`, and event-specific `data`. Event names are `workflow.started`,
+`content.delta`, `structured_result`, `citation_validation`,
+`workflow.completed`, and `workflow.error`. Completion carries the
+final answer, citations, limitations, and provenance; errors and
+clarification-required outcomes terminate the stream explicitly. A
+client disconnect or budget exhaustion must not bypass server-side
+cancellation and execution limits. Use an asynchronous job for work
+that cannot fit the interactive budget; do not hold an API request open
+during long ingestion or report-generation workflows.
+
+For stateless `/research/answer` and `/research/compare`, include
+`assistant_mode` alongside `content`/selected paper IDs and
+`source_scope`; it is required because no conversation stores the
+selection. The server validates that the selected mode supports the
+requested operation. `/research/compare` remains the existing endpoint;
+do not add an endpoint for each internal capability.
+
+Stateless request examples:
+
+``` json
+{
+  "assistant_mode": "research",
+  "content": "What limitations do these studies report?",
+  "source_scope": {
+    "private_project_documents": true,
+    "external_discovery": false,
+    "selected_paper_ids": ["paper-uuid-1", "paper-uuid-2"]
+  }
+}
+```
+
+``` json
+{
+  "assistant_mode": "literature_review",
+  "paper_ids": ["paper-uuid-1", "paper-uuid-2"],
+  "comparison_dimensions": ["methodology", "dataset", "findings"],
+  "source_scope": {
+    "private_project_documents": true,
+    "external_discovery": false
+  }
+}
+```
 
 # 8. Literature review and citations
 

@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DOCUMENT_DATABASE_URL")
+}
+
+enum DocumentStatus {
+  UPLOAD_PENDING
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+  DELETED
+}
+
+enum DocumentSourceType {
+  USER_UPLOAD
+  EXTERNAL_IMPORT
+}
+
+enum DocumentVersionStatus {
+  UPLOAD_PENDING
+  UPLOADED
+  FAILED
+  DELETED
+}
+
+enum UploadSessionStatus {
+  INITIATED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  EXPIRED
+  ABORTED
+}
+
+enum DocumentActivityType {
+  DOCUMENT_UPLOAD_INITIATED
+  DOCUMENT_UPLOADED
+  DOCUMENT_DOWNLOAD_REQUESTED
+  DOCUMENT_PROJECT_CHANGED
+  DOCUMENT_DELETED
+  DOCUMENT_RESTORED
+  DOCUMENT_PROCESSING_REQUESTED
+}
+
+model Document {
+  id               String             @id @default(uuid()) @db.Uuid
+  userId           String             @db.Uuid
+  projectId        String?            @db.Uuid
+  title            String
+  description      String?
+  originalFilename String
+  mimeType         String
+  fileExtension    String
+  fileSizeBytes    BigInt
+  checksumSha256   String?
+  storageProvider  String
+  storageBucket    String
+  storageKey       String
+  status           DocumentStatus     @default(UPLOAD_PENDING)
+  sourceType       DocumentSourceType @default(USER_UPLOAD)
+  uploadedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  deletedAt        DateTime?
+  versions         DocumentVersion[]
+  uploads          DocumentUpload[]
+  activities       DocumentActivity[]
+
+  @@index([userId])
+  @@index([projectId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([updatedAt])
+  @@index([deletedAt])
+}
+
+model DocumentVersion {
+  id               String                @id @default(uuid()) @db.Uuid
+  documentId       String                @db.Uuid
+  versionNumber    Int
+  storageBucket    String
+  storageKey       String
+  fileSizeBytes    BigInt
+  mimeType         String
+  checksumSha256   String?
+  originalFilename String
+  status           DocumentVersionStatus @default(UPLOAD_PENDING)
+  createdAt        DateTime              @default(now())
+  document         Document              @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploads          DocumentUpload[]
+
+  @@unique([documentId, versionNumber])
+  @@index([documentId])
+  @@index([status])
+  @@index([checksumSha256])
+}
+
+model DocumentUpload {
+  id                String              @id @default(uuid()) @db.Uuid
+  documentId        String              @db.Uuid
+  versionId         String              @db.Uuid
+  userId            String              @db.Uuid
+  uploadId          String?             @unique
+  status            UploadSessionStatus @default(INITIATED)
+  expectedSizeBytes BigInt
+  expectedMimeType  String
+  expiresAt         DateTime
+  completedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  document          Document            @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version           DocumentVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([versionId])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model DocumentActivity {
+  id           String               @id @default(uuid()) @db.Uuid
+  documentId   String               @db.Uuid
+  userId       String               @db.Uuid
+  activityType DocumentActivityType
+  description  String
+  metadata     Json?
+  createdAt    DateTime             @default(now())
+  document     Document             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  eventType     String
+  eventVersion  Int       @default(1)
+  correlationId String    @db.Uuid
+  payload       Json
+  publishedAt   DateTime?
+  attempts      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  @@index([publishedAt, createdAt])
+}

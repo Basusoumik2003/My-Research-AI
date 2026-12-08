@@ -1,0 +1,5 @@
+import { z } from 'zod';
+export const uuid = z.string().uuid();
+export const initiateSchema = z.object({ filename: z.string().min(1).max(255), mimeType: z.string().min(1), fileSizeBytes: z.coerce.number().int().positive(), projectId: uuid.nullish(), title: z.string().trim().min(1).max(255).optional(), description: z.string().max(5000).optional(), checksumSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional() });
+export const listSchema = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20), search: z.string().max(200).optional(), projectId: uuid.optional(), status: z.enum(['UPLOAD_PENDING','UPLOADED','PROCESSING','READY','FAILED','DELETED']).optional(), sort: z.enum(['createdAt','updatedAt','originalFilename']).default('createdAt'), order: z.enum(['asc','desc']).default('desc'), includeDeleted: z.enum(['true','false']).default('false') });
+export const updateSchema = z.object({ title: z.string().trim().min(1).max(255).optional(), description: z.string().max(5000).nullable().optional(), projectId: uuid.nullable().optional() }).strict().refine(v => Object.keys(v).length > 0);

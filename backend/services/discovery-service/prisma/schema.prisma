@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DISCOVERY_DATABASE_URL")
+}
+model DiscoverySearchHistory {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  query String
+  filters Json
+  providers Json
+  resultCount Int
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
+model SavedDiscoveryPaper {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  paperIdentifier String
+  providerIdentifiers Json
+  doi String?
+  title String
+  metadata Json
+  savedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, paperIdentifier])
+  @@index([userId, savedAt])
+}
+model DiscoveryPreference {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @db.Uuid
+  preferredProviders Json
+  preferredFields Json
+  defaultSort String @default("relevance")
+  defaultOpenAccessOnly Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

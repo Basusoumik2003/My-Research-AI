@@ -1,0 +1,8 @@
+{
+  "name": "@my-research/node-security",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "jsonwebtoken": "^9.0.2", "bcryptjs": "^3.0.2" }
+}

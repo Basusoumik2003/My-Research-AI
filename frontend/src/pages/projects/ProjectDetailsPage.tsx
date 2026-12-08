@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -37,6 +37,7 @@ import { PdfPreviewModal } from '@/components/library/PdfPreviewModal';
 import { ProjectFormModal } from '@/components/projects/ProjectFormModal';
 import { useToast } from '@/context/ToastContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { listProjectNotes } from '@/api/services/projects.api';
 import type { LibraryDocument, ProjectInput, ProjectNote } from '@/types/workspace';
 import { formatFileSize, formatRelativeTime, formatShortDate } from '@/utils/formatters';
 
@@ -65,6 +66,16 @@ export function ProjectDetailsPage() {
   const [noteContent, setNoteContent] = useState('');
   const [editingNote, setEditingNote] = useState<ProjectNote | null>(null);
   const [deletingNote, setDeletingNote] = useState<ProjectNote | null>(null);
+  const [noteCount, setNoteCount] = useState(0);
+
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    listProjectNotes(projectId, { limit: 1 })
+      .then(({ data }) => { if (active) setNoteCount(data.data?.pagination && typeof data.data.pagination === 'object' && data.data.pagination !== null && 'total' in data.data.pagination ? Number((data.data.pagination as { total?: number }).total ?? 0) : (data.data?.items.length ?? 0)); })
+      .catch(() => { if (active) setNoteCount(0); });
+    return () => { active = false; };
+  }, [projectId]);
 
   const project = useMemo(
     () => state.projects.find((p) => p.id === projectId) ?? null,
@@ -107,9 +118,13 @@ export function ProjectDetailsPage() {
     );
   }
 
-  const handleSaveProject = (input: ProjectInput) => {
-    updateProject(project.id, input);
-    showToast('Project details updated.');
+  const handleSaveProject = async (input: ProjectInput) => {
+    try {
+      await updateProject(project.id, input);
+      showToast('Project details updated.');
+    } catch {
+      showToast('Project could not be updated.');
+    }
   };
 
   const handleLinkDocument = (doc: LibraryDocument) => {
@@ -228,7 +243,13 @@ export function ProjectDetailsPage() {
         <div className="mt-6 border-t border-[#F0EDE7] pt-2">
           <Tabs
             value={activeTab}
-            onChange={(_, val) => setActiveTab(val as DetailTab)}
+            onChange={(_, val) => {
+              if (val === 'notes') {
+                navigate(`/notes?projectId=${project.id}`);
+                return;
+              }
+              setActiveTab(val as DetailTab);
+            }}
             variant="scrollable"
             scrollButtons="auto"
             sx={{
@@ -245,9 +266,9 @@ export function ProjectDetailsPage() {
             }}
           >
             <Tab value="overview" label="Overview" />
-            <Tab value="papers" label={`Papers (${linkedDocuments.length})`} />
+            <Tab value="papers" label={`Documents (${linkedDocuments.length})`} />
             <Tab value="documents" label={`Documents (${linkedDocuments.length})`} />
-            <Tab value="notes" label={`Notes (${project.notes.length})`} />
+            <Tab value="notes" label={`Notes (${noteCount})`} />
           </Tabs>
         </div>
       </section>
@@ -325,7 +346,7 @@ export function ProjectDetailsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-[#6B7280]">Saved notes</dt>
                   <dd className="font-semibold text-[#202B3C] tabular-nums">
-                    {project.notes.length}
+                    {noteCount}
                   </dd>
                 </div>
               </dl>
@@ -349,10 +370,10 @@ export function ProjectDetailsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-editorial text-xl font-semibold text-[#202B3C]">
-                Linked Research Papers
+                Linked Research Documents
               </h3>
               <p className="text-xs text-[#6B7280]">
-                Scholarly papers associated with this research project.
+                Documents associated with this research project.
               </p>
             </div>
             <Button

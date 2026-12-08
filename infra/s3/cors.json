@@ -1,6 +1,6 @@
 [
   {
-    "AllowedHeaders": ["Content-Type", "x-amz-checksum-sha256", "x-amz-server-side-encryption"],
+    "AllowedHeaders": ["*"],
     "AllowedMethods": ["PUT", "GET", "HEAD"],
     "AllowedOrigins": ["https://app.example.org", "http://localhost:3000"],
     "ExposeHeaders": ["ETag"],

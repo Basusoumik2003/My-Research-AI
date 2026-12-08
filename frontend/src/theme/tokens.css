@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 /* Brand & Design Tokens aligned with My Research logo and docs/DESIGN_SYSTEM.md */
@@ -41,7 +42,7 @@
 
   /* Typography */
   --font-display: "Playfair Display", Georgia, serif;
-  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Radius scale */
   --radius-sm: 6px;
@@ -61,6 +62,49 @@ html {
   overflow-x: clip;
 }
 
+/* Keep the workspace shell stable while the content area flexes. */
+.workspace-shell {
+  min-width: 0;
+}
+
+.workspace-sidebar {
+  flex: 0 0 256px;
+  width: 256px;
+  min-width: 256px;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.workspace-sidebar.workspace-sidebar-collapsed {
+  flex-basis: 78px;
+  width: 78px;
+  min-width: 78px;
+}
+
+.workspace-sidebar-content {
+  height: 100%;
+  min-height: 0;
+}
+
+.workspace-sidebar-nav {
+  min-height: 0;
+}
+
+.workspace-main {
+  min-width: 0;
+}
+
+/* The dashboard uses one readable UI face throughout, including its section
+   headings. Editorial headings remain available to the marketing pages. */
+.dashboard-page,
+.dashboard-page .font-editorial {
+  font-family: var(--font-ui);
+}
+
+.dashboard-page .font-editorial {
+  letter-spacing: -0.025em;
+}
+
 body {
   margin: 0;
   background-color: var(--color-ivory);
@@ -70,6 +114,68 @@ body {
 
 .font-editorial {
   font-family: var(--font-display);
+}
+
+/* Workspace navigation layout is intentionally explicit so the shell remains
+   stable when a utility stylesheet is cached or unavailable during development. */
+.workspace-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workspace-nav-link {
+  min-height: 42px;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.workspace-nav-link > svg,
+.workspace-nav-link > span {
+  flex: 0 0 auto;
+}
+
+.workspace-nav-link > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.workspace-sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workspace-sidebar-bottom .workspace-nav-link {
+  min-height: 40px;
+}
+
+.workspace-sidebar-collapsed .workspace-nav-link {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 8px;
+}
+
+.workspace-profile {
+  min-height: 58px;
+  gap: 10px;
+  padding: 10px;
+}
+
+@media (max-width: 1023px) {
+  .workspace-sidebar,
+  .workspace-sidebar.workspace-sidebar-collapsed {
+    width: 272px;
+    min-width: 272px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

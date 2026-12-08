@@ -29,7 +29,7 @@ export const muiTheme = createTheme({
     info: { main: '#3F668F' },
   },
   typography: {
-    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: '"Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     h1: {
       fontFamily: '"Playfair Display", Georgia, serif',
       fontWeight: 600,

@@ -1,7 +1,9 @@
-import { createInitialWorkspaceState } from '@/mocks/seedData';
+import type { UserProfile } from '@/types/workspace';
 import type { WorkspaceStateSnapshot } from '@/types/workspace';
 
 const STORAGE_KEY = 'my_research_phase1_workspace_v1';
+const emptyUser: UserProfile = { id: '', fullName: '', email: '', researcherType: 'Student', academicDomain: '', researchInterests: [], bio: '', joinedAt: '' };
+const createEmptyWorkspaceState = (): WorkspaceStateSnapshot => ({ isAuthenticated: false, user: emptyUser, projects: [], documents: [], activities: [], notifications: [], preferences: { sidebarCollapsed: false, projectsViewMode: 'grid', libraryViewMode: 'grid', emailDigestEnabled: true, processingAlertsEnabled: true } });
 
 // Temporary in-memory registry for session-uploaded PDF object URLs.
 // Binary PDF data is intentionally never persisted to localStorage.
@@ -31,39 +33,33 @@ export function revokeSessionDocumentBlob(documentId: string): void {
 
 export function loadWorkspaceSnapshot(): WorkspaceStateSnapshot {
   if (typeof window === 'undefined') {
-    return createInitialWorkspaceState();
+    return createEmptyWorkspaceState();
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const initial = createInitialWorkspaceState();
+      const initial = createEmptyWorkspaceState();
       saveWorkspaceSnapshot(initial);
       return initial;
     }
 
     const parsed = JSON.parse(raw) as Partial<WorkspaceStateSnapshot>;
-    const fallback = createInitialWorkspaceState();
-
-    // Clean any stale hasSessionBlob flags after page refresh since Object URLs do not survive reload
-    const cleanedDocuments = (parsed.documents ?? fallback.documents).map((doc) => ({
-      ...doc,
-      hasSessionBlob: sessionBlobRegistry.has(doc.id),
-    }));
+    const fallback = createEmptyWorkspaceState();
 
     return {
-      isAuthenticated: parsed.isAuthenticated ?? fallback.isAuthenticated,
-      user: { ...fallback.user, ...(parsed.user ?? {}) },
-      projects: Array.isArray(parsed.projects) ? parsed.projects : fallback.projects,
-      documents: cleanedDocuments,
-      activities: Array.isArray(parsed.activities) ? parsed.activities : fallback.activities,
-      notifications: Array.isArray(parsed.notifications)
-        ? parsed.notifications
-        : fallback.notifications,
+      // Authentication is owned by AuthContext/backend. Never restore a stale
+      // demo user or authentication flag from the old local workspace snapshot.
+      isAuthenticated: false,
+      user: fallback.user,
+      projects: [],
+      documents: [],
+      activities: [],
+      notifications: [],
       preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
     };
   } catch {
-    const initial = createInitialWorkspaceState();
+    const initial = createEmptyWorkspaceState();
     saveWorkspaceSnapshot(initial);
     return initial;
   }
@@ -78,11 +74,3 @@ export function saveWorkspaceSnapshot(snapshot: WorkspaceStateSnapshot): void {
   }
 }
 
-export function resetWorkspaceSnapshot(): WorkspaceStateSnapshot {
-  sessionBlobRegistry.forEach((url) => URL.revokeObjectURL(url));
-  sessionBlobRegistry.clear();
-  const fresh = createInitialWorkspaceState();
-  fresh.isAuthenticated = true;
-  saveWorkspaceSnapshot(fresh);
-  return fresh;
-}

@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("USER_DATABASE_URL")
+}
+
+enum ResearcherType {
+  STUDENT
+  PHD_SCHOLAR
+  PROFESSOR
+  INDEPENDENT_RESEARCHER
+}
+enum PreferredLanguage {
+  ENGLISH
+  HINDI
+  OTHER
+}
+enum CitationStyle {
+  APA
+  MLA
+  CHICAGO
+  IEEE
+  HARVARD
+  OTHER
+}
+enum AnswerLength {
+  CONCISE
+  BALANCED
+  DETAILED
+}
+
+model ResearcherProfile {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  authUserId            String                 @unique @db.Uuid
+  firstName             String                 @db.VarChar(100)
+  lastName              String                 @db.VarChar(100)
+  displayName           String                 @db.VarChar(200)
+  profileImageUrl       String?
+  researcherType        ResearcherType
+  academicDomain        String                 @db.VarChar(160)
+  currentPosition       String?
+  institutionName       String?
+  department            String?
+  country               String?
+  city                  String?
+  bio                   String?
+  websiteUrl            String?
+  orcidId               String?
+  linkedinUrl           String?
+  githubUrl             String?
+  profileCompleted      Boolean                @default(false)
+  deletedAt             DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  interests             ResearchInterest[]
+  qualifications       AcademicQualification[]
+  preference            ResearchPreference?
+
+  @@index([authUserId])
+  @@index([academicDomain])
+  @@map("researcher_profiles")
+}
+
+model ResearchInterest {
+  id             String            @id @default(uuid()) @db.Uuid
+  profileId      String            @db.Uuid
+  name           String            @db.VarChar(120)
+  normalizedName String            @db.VarChar(120)
+  createdAt      DateTime          @default(now())
+  profile        ResearcherProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, normalizedName])
+  @@index([profileId])
+  @@index([normalizedName])
+  @@map("research_interests")
+}
+
+model AcademicQualification {
+  id              String            @id @default(uuid()) @db.Uuid
+  profileId       String            @db.Uuid
+  degree          String            @db.VarChar(160)
+  fieldOfStudy    String            @db.VarChar(200)
+  institutionName String            @db.VarChar(200)
+  startYear       Int?
+  endYear         Int?
+  grade           String?
+  description     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  profile         ResearcherProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("academic_qualifications")
+}
+
+model ResearchPreference {
+  id                       String             @id @default(uuid()) @db.Uuid
+  profileId                String             @unique @db.Uuid
+  preferredLanguage        PreferredLanguage  @default(ENGLISH)
+  preferredCitationStyle   CitationStyle      @default(APA)
+  preferredResearchFields  Json
+  preferredAnswerLength    AnswerLength       @default(BALANCED)
+  enableResearchSuggestions Boolean           @default(true)
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+  profile                  ResearcherProfile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("research_preferences")
+}

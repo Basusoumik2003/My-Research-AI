@@ -16,6 +16,7 @@ import {
   Bell,
   BookOpen,
   CheckCheck,
+  Compass,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -28,6 +29,8 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  Sparkles,
+  StickyNote,
   Upload,
   X,
 } from 'lucide-react';
@@ -45,6 +48,9 @@ const PRIMARY_NAV = [
   { label: 'My Projects', to: '/projects', icon: FolderKanban },
   { label: 'My Library', to: '/library', icon: BookOpen },
   { label: 'Upload Documents', to: '/upload', icon: Upload },
+  { label: 'Academic Discovery', to: '/discovery', icon: Compass },
+  { label: 'AI Research Copilot', to: '/copilot', icon: Sparkles },
+  { label: 'Project Notes', to: '/notes', icon: StickyNote },
 ];
 
 const SECONDARY_NAV = [
@@ -98,6 +104,15 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
     if (path === '/upload') {
       return { crumbs: ['Workspace'], title: 'Upload Documents' };
     }
+    if (path === '/discovery') {
+      return { crumbs: ['Workspace'], title: 'Academic Discovery' };
+    }
+    if (path === '/copilot') {
+      return { crumbs: ['Workspace'], title: 'AI Research Copilot' };
+    }
+    if (path === '/notes') {
+      return { crumbs: ['Workspace'], title: 'Project Notes' };
+    }
     if (path === '/settings') {
       return { crumbs: ['Workspace'], title: 'Settings' };
     }
@@ -143,7 +158,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
   };
 
   const renderSidebarContent = (isCompact: boolean, onItemClick?: () => void) => (
-    <div className="flex h-full flex-col bg-white text-[#202B3C]">
+    <div className="workspace-sidebar-content flex h-full flex-col bg-white text-[#202B3C]">
       {/* Brand Row */}
       <div
         className={`flex h-[68px] shrink-0 items-center border-b border-[#EAE7E1] ${
@@ -185,7 +200,10 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       </div>
 
       {/* Primary Navigation */}
-      <nav aria-label="Workspace navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav
+        aria-label="Workspace navigation"
+        className="workspace-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      >
         {isCompact && !onItemClick && (
           <div className="mb-3 flex justify-center">
             <Tooltip title="Expand sidebar" placement="right">
@@ -207,7 +225,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
               to={to}
               onClick={onItemClick}
               className={({ isActive }) =>
-                `group flex min-h-[42px] items-center rounded-[10px] text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E97861] ${
+                `workspace-nav-link group flex min-h-[42px] items-center rounded-[10px] text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E97861] ${
                   isCompact ? 'justify-center px-2' : 'gap-3 px-3.5'
                 } ${
                   isActive
@@ -235,14 +253,14 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       </nav>
 
       {/* Bottom Section: Settings, Help, User Profile */}
-      <div className="border-t border-[#EAE7E1] px-3 py-3 space-y-1">
+      <div className="workspace-sidebar-bottom border-t border-[#EAE7E1] px-3 py-3 space-y-1">
         {SECONDARY_NAV.map(({ label, to, icon: Icon }) => (
           <Tooltip key={to} title={isCompact ? label : ''} placement="right">
             <NavLink
               to={to}
               onClick={onItemClick}
               className={({ isActive }) =>
-                `group flex min-h-[40px] items-center rounded-[10px] text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E97861] ${
+                `workspace-nav-link group flex min-h-[40px] items-center rounded-[10px] text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E97861] ${
                   isCompact ? 'justify-center px-2' : 'gap-3 px-3.5'
                 } ${
                   isActive
@@ -273,7 +291,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
           <Link
             to="/settings"
             onClick={onItemClick}
-            className={`flex items-center rounded-[12px] border border-[#EAE7E1] bg-[#FAF9F6] transition-colors hover:border-[#D6D0C5] ${
+            className={`workspace-profile flex items-center rounded-[12px] border border-[#EAE7E1] bg-[#FAF9F6] transition-colors hover:border-[#D6D0C5] ${
               isCompact ? 'justify-center p-1.5' : 'gap-2.5 p-2.5'
             }`}
           >
@@ -306,12 +324,12 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6] text-[#202B3C]">
+    <div className="workspace-shell flex min-h-screen bg-[#FAF9F6] text-[#202B3C]">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden shrink-0 border-r border-[#EAE7E1] bg-white transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:block lg:h-screen ${
-          collapsed ? 'w-[78px]' : 'w-[256px]'
-        }`}
+        className={`workspace-sidebar ${
+          collapsed ? 'workspace-sidebar-collapsed' : ''
+        } hidden shrink-0 border-r border-[#EAE7E1] bg-white transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:block lg:h-screen`}
       >
         {renderSidebarContent(collapsed)}
       </aside>
@@ -666,7 +684,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
         </header>
 
         {/* Page Viewport */}
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <main className="workspace-main mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}

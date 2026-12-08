@@ -16,7 +16,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useToast } from '@/context/ToastContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuth } from '@/context/AuthContext';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import axios from 'axios';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid academic or personal email address.'),
@@ -30,6 +32,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const { state, login, loginWithGoogle } = useWorkspace();
+  const { login: authenticate } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -42,22 +45,16 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: state.user.email || 'soumik.basu@researchmail.org',
-      password: 'research2026',
+      email: state.user.email || '',
+      password: '',
       rememberMe: true,
     },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setAuthError(null);
-    if (values.password.toLowerCase() === 'wrongpass') {
-      setAuthError('Invalid email or password. Please check your credentials and try again.');
-      return;
-    }
-
-    login(values.email);
-    showToast('Welcome back to your research workspace.');
-    navigate('/dashboard');
+    try { await authenticate(values.email, values.password); login(values.email); showToast('Welcome back to your research workspace.'); navigate('/dashboard'); }
+    catch (error) { const message = axios.isAxiosError(error) ? error.response?.data?.error?.message : null; setAuthError(message ?? 'Invalid email or password. Please check your credentials and try again.'); }
   };
 
   const handleGoogleSignIn = () => {
@@ -78,7 +75,7 @@ export function LoginPage() {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         <Controller
           name="email"
           control={control}
@@ -89,6 +86,7 @@ export function LoginPage() {
               type="email"
               fullWidth
               size="small"
+              InputLabelProps={{ shrink: true }}
               autoComplete="email"
               error={Boolean(errors.email)}
               helperText={errors.email?.message}
@@ -106,6 +104,7 @@ export function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               fullWidth
               size="small"
+              InputLabelProps={{ shrink: true }}
               autoComplete="current-password"
               error={Boolean(errors.password)}
               helperText={errors.password?.message}

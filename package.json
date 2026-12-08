@@ -7,6 +7,8 @@
   ],
   "scripts": {
     "dev": "npm --workspace=frontend run dev",
+    "dev:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-all.ps1",
+    "dev:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-all.ps1 -BackendOnly",
     "build": "npm --workspace=frontend run build",
     "preview": "npm --workspace=frontend run preview",
     "lint": "npm --workspace=frontend run lint",
@@ -14,9 +16,6 @@
     "test": "npm --workspace=frontend run test"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.10",
-    "react-hook-form": "^7.92.0",
-    "react-icons": "^5.7.0",
-    "zod": "^4.6.7"
+    "react-icons": "^5.7.0"
   }
 }

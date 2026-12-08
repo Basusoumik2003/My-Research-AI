@@ -18,7 +18,9 @@ import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useToast } from '@/context/ToastContext';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuth } from '@/context/AuthContext';
+import { verifyEmail } from '@/api/services/auth.api';
+import { addInterest, createProfile } from '@/api/services/user.api';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import type { ResearcherType } from '@/types/workspace';
 
@@ -35,7 +37,7 @@ const registerSchema = z
     email: z.string().trim().email('Please enter a valid email address.'),
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters long.')
+      .min(12, 'Password must be at least 12 characters long.')
       .regex(/[A-Za-z]/, 'Include at least one letter.')
       .regex(/[0-9]/, 'Include at least one number.'),
     confirmPassword: z.string(),
@@ -61,7 +63,7 @@ const registerSchema = z
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
-  const { register: registerUser } = useWorkspace();
+  const { register: registerUser, login: authenticate } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -83,23 +85,38 @@ export function RegisterPage() {
     },
   });
 
-  const onSubmit = (values: RegisterFormValues) => {
-    const interests = values.academicDomain
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    registerUser({
-      fullName: values.fullName,
-      email: values.email,
-      password: values.password,
-      researcherType: values.researcherType,
-      academicDomain: interests[0] ?? values.academicDomain,
-      researchInterests: interests.length > 0 ? interests : [values.academicDomain],
-    });
-
-    showToast('Your personal research workspace is ready.');
-    navigate('/dashboard');
+  const onSubmit = async (values: RegisterFormValues) => {
+    try {
+      const result = await registerUser(values.email, values.password);
+      if (result.devVerificationToken) {
+        await verifyEmail(result.devVerificationToken);
+        await authenticate(values.email, values.password);
+        const [firstName, ...lastNameParts] = values.fullName.trim().split(/\s+/);
+        await createProfile({
+          firstName,
+          lastName: lastNameParts.join(' ') || firstName,
+          displayName: values.fullName.trim(),
+          researcherType: values.researcherType === 'PhD Scholar'
+            ? 'PHD_SCHOLAR'
+            : values.researcherType === 'Independent Researcher'
+              ? 'INDEPENDENT_RESEARCHER'
+              : values.researcherType.toUpperCase(),
+          academicDomain: values.academicDomain.trim().split(',')[0].trim(),
+        });
+        const interests = [...new Set(
+          values.academicDomain
+            .split(',')
+            .map((interest) => interest.trim())
+            .filter(Boolean)
+        )];
+        await Promise.all(interests.map((name) => addInterest(name)));
+        showToast('Your personal research workspace is ready.');
+        navigate('/dashboard');
+      } else {
+        showToast('Verify your email before signing in.', 'info');
+        navigate('/login');
+      }
+    } catch { showToast('Unable to create your account. Please check the details and try again.'); }
   };
 
   return (
@@ -107,7 +124,7 @@ export function RegisterPage() {
       title="Create your workspace"
       subtitle="Set up a private personal workspace for your research projects and papers."
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         <Controller
           name="fullName"
           control={control}
@@ -118,6 +135,7 @@ export function RegisterPage() {
               placeholder="e.g. Soumik Basu"
               fullWidth
               size="small"
+              InputLabelProps={{ shrink: true }}
               autoComplete="name"
               error={Boolean(errors.fullName)}
               helperText={errors.fullName?.message}
@@ -136,6 +154,7 @@ export function RegisterPage() {
               placeholder="name@domain.edu"
               fullWidth
               size="small"
+              InputLabelProps={{ shrink: true }}
               autoComplete="email"
               error={Boolean(errors.email)}
               helperText={errors.email?.message}
@@ -154,6 +173,7 @@ export function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 fullWidth
                 size="small"
+                InputLabelProps={{ shrink: true }}
                 autoComplete="new-password"
                 error={Boolean(errors.password)}
                 helperText={errors.password?.message}
@@ -189,6 +209,7 @@ export function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 fullWidth
                 size="small"
+                InputLabelProps={{ shrink: true }}
                 autoComplete="new-password"
                 error={Boolean(errors.confirmPassword)}
                 helperText={errors.confirmPassword?.message}
@@ -227,6 +248,7 @@ export function RegisterPage() {
               placeholder="e.g. Biomedical Informatics, Clinical NLP, Retrieval Systems"
               fullWidth
               size="small"
+              InputLabelProps={{ shrink: true }}
               error={Boolean(errors.academicDomain)}
               helperText={
                 errors.academicDomain?.message ||

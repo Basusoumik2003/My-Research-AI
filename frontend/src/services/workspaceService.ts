@@ -13,7 +13,6 @@ import type {
 import {
   loadWorkspaceSnapshot,
   registerSessionDocumentBlob,
-  resetWorkspaceSnapshot,
   revokeSessionDocumentBlob,
   saveWorkspaceSnapshot,
 } from '@/services/storage';
@@ -47,10 +46,6 @@ function prependActivity(
 export const workspaceService = {
   getSnapshot(): WorkspaceStateSnapshot {
     return loadWorkspaceSnapshot();
-  },
-
-  resetDemoData(): WorkspaceStateSnapshot {
-    return resetWorkspaceSnapshot();
   },
 
   login(email: string): WorkspaceStateSnapshot {

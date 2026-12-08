@@ -101,13 +101,17 @@ export function ProjectsPage() {
     setFormOpen(true);
   };
 
-  const handleSaveProject = (input: ProjectInput) => {
-    if (editingProject) {
-      updateProject(editingProject.id, input);
-      showToast(`Updated "${input.title}".`);
-    } else {
-      createProject(input);
-      showToast(`Project "${input.title}" created.`);
+  const handleSaveProject = async (input: ProjectInput) => {
+    try {
+      if (editingProject) {
+        await updateProject(editingProject.id, input);
+        showToast(`Updated "${input.title}".`);
+      } else {
+        await createProject(input);
+        showToast(`Project "${input.title}" created.`);
+      }
+    } catch {
+      showToast('Project could not be saved. Please check the project-service.');
     }
   };
 
@@ -118,12 +122,16 @@ export function ProjectsPage() {
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingProject) return;
     const title = deletingProject.title;
-    deleteProject(deletingProject.id);
-    showToast(`Deleted "${title}".`, 'info');
-    setDeletingProject(null);
+    try {
+      await deleteProject(deletingProject.id);
+      showToast(`Deleted "${title}".`, 'info');
+      setDeletingProject(null);
+    } catch {
+      showToast('Project could not be deleted.');
+    }
   };
 
   return (

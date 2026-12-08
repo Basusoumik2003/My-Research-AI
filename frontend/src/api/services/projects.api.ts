@@ -1,0 +1,14 @@
+import { api } from '../client'; import type { ApiEnvelope, ApiNote, ApiProject } from '../types';
+export const listProjects=(params?:Record<string,unknown>)=>api.get<ApiEnvelope<{items:ApiProject[];pagination:unknown}>>('/projects',{params});
+export const getProject=(id:string)=>api.get<ApiEnvelope<ApiProject>>(`/projects/${id}`);
+export const createProject=(data:Record<string,unknown>)=>api.post<ApiEnvelope<ApiProject>>('/projects',data);
+export const updateProject=(id:string,data:Record<string,unknown>)=>api.patch<ApiEnvelope<ApiProject>>(`/projects/${id}`,data);
+export const deleteProject=(id:string)=>api.delete(`/projects/${id}`);
+export const archiveProject=(id:string)=>api.post<ApiEnvelope<ApiProject>>(`/projects/${id}/archive`);
+export const restoreProject=(id:string)=>api.post<ApiEnvelope<ApiProject>>(`/projects/${id}/restore`);
+export const getProjectStatistics=()=>api.get<ApiEnvelope<unknown>>('/projects/statistics');
+export const listProjectNotes=(projectId:string, params?:Record<string,unknown>)=>api.get<ApiEnvelope<{items:ApiNote[];pagination:unknown}>>(`/projects/${projectId}/notes`,{params});
+export const getProjectNote=(projectId:string,noteId:string)=>api.get<ApiEnvelope<ApiNote>>(`/projects/${projectId}/notes/${noteId}`);
+export const createProjectNote=(projectId:string,data:Partial<ApiNote>)=>api.post<ApiEnvelope<ApiNote>>(`/projects/${projectId}/notes`,data);
+export const updateProjectNote=(projectId:string,noteId:string,data:Partial<ApiNote>)=>api.patch<ApiEnvelope<ApiNote>>(`/projects/${projectId}/notes/${noteId}`,data);
+export const deleteProjectNote=(projectId:string,noteId:string)=>api.delete(`/projects/${projectId}/notes/${noteId}`);

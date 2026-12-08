@@ -1,0 +1,4 @@
+import { z } from 'zod';
+const schema = z.object({ PORT: z.coerce.number().int().positive().default(8084), DOCUMENT_DATABASE_URL: z.string().min(1), JWT_ACCESS_SECRET: z.string().min(32), INTERNAL_SERVICE_TOKEN: z.string().min(16).default('local-internal-service-token'), AWS_REGION: z.string().default('ap-south-1'), AWS_S3_BUCKET: z.string().min(1), AWS_S3_UPLOAD_PREFIX: z.string().default('users'), AWS_S3_PRESIGNED_URL_EXPIRY: z.coerce.number().int().min(60).max(900).default(300), AWS_S3_DOWNLOAD_URL_EXPIRY: z.coerce.number().int().min(60).max(900).default(300), AWS_S3_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(50), PROJECT_SERVICE_URL: z.string().url().default('http://localhost:8083'), PROCESSING_SERVICE_URL: z.string().url().default('http://localhost:8090') });
+export type Config = z.infer<typeof schema>; let cached: Config | undefined;
+export function getConfig() { return cached ??= schema.parse(process.env); }

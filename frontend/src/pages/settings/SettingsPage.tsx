@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Button,
@@ -10,12 +9,14 @@ import {
   Switch,
   TextField,
 } from '@mui/material';
-import { RotateCcw, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { useToast } from '@/context/ToastContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuth } from '@/context/AuthContext';
+import { addInterest, createProfile, getProfile, updateProfile as updateProfileApi } from '@/api/services/user.api';
 import type { ResearcherType } from '@/types/workspace';
 
 const RESEARCHER_TYPES: ResearcherType[] = [
@@ -42,9 +43,10 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export function SettingsPage() {
-  const { state, updateProfile, updatePreferences, resetDemoData } = useWorkspace();
+  const { state, updateProfile, updatePreferences } = useWorkspace();
+  const { user: authUser } = useAuth();
   const { showToast } = useToast();
-  const [resetOpen, setResetOpen] = useState(false);
+  const [profileExists, setProfileExists] = useState(false);
 
   const {
     control,
@@ -55,7 +57,7 @@ export function SettingsPage() {
     resolver: zodResolver(profileSchema),
     defaultValues: {
       fullName: state.user.fullName,
-      email: state.user.email,
+      email: state.user.email || authUser?.email || '',
       researcherType: state.user.researcherType,
       academicDomain: state.user.academicDomain,
       interestsText: state.user.researchInterests.join(', '),
@@ -63,20 +65,54 @@ export function SettingsPage() {
     },
   });
 
-  const onSubmit = (values: ProfileFormValues) => {
-    updateProfile({
-      fullName: values.fullName,
-      email: values.email,
-      researcherType: values.researcherType,
-      academicDomain: values.academicDomain,
-      researchInterests: values.interestsText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      bio: values.bio,
-    });
-    reset(values);
-    showToast('Profile settings saved.');
+  useEffect(() => {
+    getProfile()
+      .then((response) => {
+        const profile = (response.data as { data?: any }).data;
+        if (!profile) return;
+        setProfileExists(true);
+        reset({
+          fullName: profile.displayName ?? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim(),
+          email: authUser?.email ?? '',
+          researcherType: ({ STUDENT: 'Student', PHD_SCHOLAR: 'PhD Scholar', PROFESSOR: 'Professor', INDEPENDENT_RESEARCHER: 'Independent Researcher' } as Record<string, ResearcherType>)[profile.researcherType] ?? 'Student',
+          academicDomain: profile.academicDomain ?? '',
+          interestsText: (profile.interests ?? []).map((item: { name: string }) => item.name).join(', '),
+          bio: profile.bio ?? '',
+        });
+      })
+      .catch(() => setProfileExists(false));
+  }, [authUser?.email, reset]);
+
+  const onSubmit = async (values: ProfileFormValues) => {
+    const [firstName, ...lastNameParts] = values.fullName.trim().split(/\s+/);
+    const researcherType = values.researcherType === 'PhD Scholar'
+      ? 'PHD_SCHOLAR'
+      : values.researcherType === 'Independent Researcher'
+        ? 'INDEPENDENT_RESEARCHER'
+        : values.researcherType.toUpperCase();
+    const profileData = {
+      firstName,
+      lastName: lastNameParts.join(' ') || firstName,
+      displayName: values.fullName.trim(),
+      researcherType,
+      academicDomain: values.academicDomain.trim(),
+      bio: values.bio.trim() || null,
+    };
+
+    try {
+      if (profileExists) await updateProfileApi(profileData);
+      else {
+        await createProfile(profileData);
+        setProfileExists(true);
+      }
+      const interests = [...new Set(values.interestsText.split(',').map((item) => item.trim()).filter(Boolean))];
+      await Promise.all(interests.map((name) => addInterest(name).catch(() => undefined)));
+      updateProfile({ fullName: values.fullName, email: values.email, researcherType: values.researcherType, academicDomain: values.academicDomain, researchInterests: interests, bio: values.bio });
+      reset(values);
+      showToast('Profile settings saved.');
+    } catch {
+      showToast('Profile could not be saved. Please ensure the user-service is running.');
+    }
   };
 
   return (
@@ -269,45 +305,6 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Local Prototype Reset */}
-      <section className="rounded-[16px] border border-[#EAE7E1] bg-white p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-editorial text-lg font-semibold text-[#202B3C]">
-              Reset Local Workspace Data
-            </h3>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              Restore the initial sample research projects, papers, and activity history stored in
-              localStorage.
-            </p>
-          </div>
-          <Button
-            variant="outlined"
-            onClick={() => setResetOpen(true)}
-            startIcon={<RotateCcw className="h-4 w-4" />}
-            sx={{
-              borderColor: '#EAE7E1',
-              color: '#C03F3F',
-              whiteSpace: 'nowrap',
-              '&:hover': { borderColor: '#C03F3F', bgcolor: '#FCEAEA' },
-            }}
-          >
-            Reset Sample Data
-          </Button>
-        </div>
-      </section>
-
-      <ConfirmDialog
-        open={resetOpen}
-        title="Reset workspace to sample data?"
-        description="This will replace your locally saved projects, uploaded document entries, and notes with the original sample research workspace."
-        confirmLabel="Reset Data"
-        onConfirm={() => {
-          resetDemoData();
-          showToast('Sample research workspace restored.', 'info');
-        }}
-        onClose={() => setResetOpen(false)}
-      />
     </div>
   );
 }

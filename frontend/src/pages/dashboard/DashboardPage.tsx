@@ -107,14 +107,18 @@ export function DashboardPage() {
     return counts;
   }, [state.documents]);
 
-  const handleCreateProject = (input: ProjectInput) => {
-    const created = createProject(input);
-    showToast(`Project "${created.title}" created.`);
-    navigate(`/projects/${created.id}`);
+  const handleCreateProject = async (input: ProjectInput) => {
+    try {
+      const created = await createProject(input);
+      showToast(`Project "${created.title}" created.`);
+      navigate(`/projects/${created.id}`);
+    } catch {
+      showToast('Project could not be saved. Please check the project-service.');
+    }
   };
 
   return (
-    <div className="space-y-8">
+    <div className="dashboard-page space-y-8">
       {/* Greeting & Quick Actions Row */}
       <section className="flex flex-col gap-5 border-b border-[#EAE7E1] pb-7 lg:flex-row lg:items-end lg:justify-between">
         <div>

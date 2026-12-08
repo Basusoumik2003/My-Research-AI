@@ -53,6 +53,7 @@ export function LibraryPage() {
     setDocumentProjects,
     updateDocumentStatus,
     deleteDocument,
+    refreshDocuments,
   } = useWorkspace();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -136,7 +137,9 @@ export function LibraryPage() {
   const handleRefreshLibrary = () => {
     setLoadError(null);
     setIsLoading(true);
-    window.setTimeout(() => setIsLoading(false), 320);
+    refreshDocuments()
+      .catch(() => setLoadError('Library could not be refreshed.'))
+      .finally(() => setIsLoading(false));
   };
 
   const handleRetryProcessing = (doc: LibraryDocument) => {
@@ -151,23 +154,35 @@ export function LibraryPage() {
     }, 1700);
   };
 
-  const handleRenameSave = (documentId: string, title: string, authors: string) => {
-    renameDocument(documentId, title, authors);
-    showToast('Document metadata updated.');
+  const handleRenameSave = async (documentId: string, title: string, authors: string) => {
+    try {
+      await renameDocument(documentId, title, authors);
+      showToast('Document metadata updated.');
+    } catch {
+      showToast('Document metadata could not be updated.');
+    }
   };
 
-  const handleLinksSave = (documentId: string, projectIds: string[]) => {
-    setDocumentProjects(documentId, projectIds);
-    showToast('Updated project links.');
+  const handleLinksSave = async (documentId: string, projectIds: string[]) => {
+    try {
+      await setDocumentProjects(documentId, projectIds);
+      showToast('Updated project links.');
+    } catch {
+      showToast('Project link could not be updated.');
+    }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingDoc) return;
     const title = deletingDoc.title;
     if (detailDocId === deletingDoc.id) setDetailDocId(null);
-    deleteDocument(deletingDoc.id);
-    showToast(`Deleted "${title}" from My Library.`, 'info');
-    setDeletingDoc(null);
+    try {
+      await deleteDocument(deletingDoc.id);
+      showToast(`Deleted "${title}" from My Library.`, 'info');
+      setDeletingDoc(null);
+    } catch {
+      showToast('Document could not be deleted.');
+    }
   };
 
   return (

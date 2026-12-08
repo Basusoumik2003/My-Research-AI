@@ -1,0 +1,9 @@
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'; import { getSignedUrl } from '@aws-sdk/s3-request-presigner'; import { getConfig } from './config.js';
+const c = () => getConfig(); const client = () => new S3Client({ region: c().AWS_REGION, endpoint: process.env.S3_ENDPOINT_URL || undefined, forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true' });
+export const objectKey = (userId: string, projectId: string | null, documentId: string, versionId: string) => `${c().AWS_S3_UPLOAD_PREFIX}/${userId}/${projectId ? `projects/${projectId}/` : ''}documents/${documentId}/versions/${versionId}/original.pdf`;
+// Do not sign Content-Length for browser uploads. Browsers control that header,
+// and signing it causes the S3 CORS preflight/upload to fail.
+export async function presignedUpload(key: string, _size: number, checksum?: string) { const command = new PutObjectCommand({ Bucket: c().AWS_S3_BUCKET, Key: key, ContentType: 'application/pdf', ...(checksum ? { ChecksumSHA256: checksum } : {}) }); return getSignedUrl(client(), command, { expiresIn: c().AWS_S3_PRESIGNED_URL_EXPIRY }); }
+export async function headObject(key: string) { try { return await client().send(new HeadObjectCommand({ Bucket: c().AWS_S3_BUCKET, Key: key })); } catch { return null; } }
+export async function presignedDownload(key: string, filename: string) { const safe = filename.replace(/[^a-zA-Z0-9._ -]/g, '_'); return getSignedUrl(client(), new GetObjectCommand({ Bucket: c().AWS_S3_BUCKET, Key: key, ResponseContentType: 'application/pdf', ResponseContentDisposition: `attachment; filename="${safe}"` }), { expiresIn: c().AWS_S3_DOWNLOAD_URL_EXPIRY }); }
+export async function removeObject(key: string) { await client().send(new DeleteObjectCommand({ Bucket: c().AWS_S3_BUCKET, Key: key })); }

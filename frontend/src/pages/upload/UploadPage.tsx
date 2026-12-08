@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { getDocument } from '@/api/services/documents.api';
 import { DocumentStatusLabel } from '@/components/common/StatusIndicator';
 import { useToast } from '@/context/ToastContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
@@ -45,6 +46,14 @@ const PROCESSING_STAGES: DocumentProcessingStatus[] = [
   'Extracting metadata',
   'Processing completed',
 ];
+
+const documentStatus = (status?: string): DocumentProcessingStatus => ({
+  UPLOAD_PENDING: 'Uploaded',
+  UPLOADED: 'Uploaded',
+  PROCESSING: 'Extracting text',
+  READY: 'Processing completed',
+  FAILED: 'Failed',
+}[status ?? ''] ?? 'Uploaded') as DocumentProcessingStatus;
 
 function filenameToTitle(fileName: string): string {
   return fileName
@@ -116,7 +125,14 @@ export function UploadPage() {
         phase: 'queued',
         status: 'Uploaded',
       }));
-      setQueue((prev) => [...nextItems, ...prev]);
+      setQueue((prev) => {
+        const existing = new Set(prev.map((item) => `${item.file.name}:${item.file.size}:${item.file.lastModified}`));
+        const unique = nextItems.filter((item) => !existing.has(`${item.file.name}:${item.file.size}:${item.file.lastModified}`));
+        if (unique.length !== nextItems.length) {
+          showToast('Duplicate files were skipped.', 'info');
+        }
+        return [...unique, ...prev];
+      });
     }
   };
 
@@ -133,29 +149,10 @@ export function UploadPage() {
     setTagDraft('');
   };
 
-  const runSimulatedPipeline = (item: QueuedUploadItem, delayOffsetMs: number) => {
-    // Stage 0: Uploading progress simulation
-    scheduleTimer(() => {
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.queueId === item.queueId
-            ? { ...q, phase: 'uploading', progress: 35 }
-            : q
-        )
-      );
-    }, delayOffsetMs + 150);
-
-    scheduleTimer(() => {
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.queueId === item.queueId ? { ...q, progress: 78 } : q
-        )
-      );
-    }, delayOffsetMs + 480);
-
-    // Stage 1: Uploaded -> persist metadata to My Library
-    scheduleTimer(() => {
-      const created = addUploadedDocument({
+  const runSimulatedPipeline = async (item: QueuedUploadItem) => {
+    setQueue((prev) => prev.map((q) => q.queueId === item.queueId ? { ...q, phase: 'uploading', progress: 35 } : q));
+    try {
+      const created = await addUploadedDocument({
         file: item.file,
         title: item.title,
         authors: state.user.fullName,
@@ -165,77 +162,54 @@ export function UploadPage() {
         description: description.trim() || undefined,
         processingStatus: 'Uploaded',
       });
-
+      const processingStatus = created.processingStatus;
       setQueue((prev) =>
         prev.map((q) =>
           q.queueId === item.queueId
             ? {
                 ...q,
                 progress: 100,
-                phase: 'processing',
-                status: 'Uploaded',
+                phase: processingStatus === 'Processing completed' ? 'done' : 'processing',
+                status: processingStatus,
                 savedDocumentId: created.id,
               }
             : q
         )
       );
+      showToast(`"${item.title}" added to My Library.`);
+      void pollDocument(item.queueId, created.id);
+    } catch (error) {
+      console.error('Document upload failed', error);
+      setQueue((prev) => prev.map((q) => q.queueId === item.queueId ? { ...q, phase: 'failed', status: 'Failed' } : q));
+      showToast(`Upload failed for "${item.title}": ${error instanceof Error ? error.message : 'unknown error'}`, 'warning');
+    }
+  };
 
-      // Stage 2: Extracting text
-      scheduleTimer(() => {
-        updateDocumentStatus(created.id, 'Extracting text');
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.queueId === item.queueId ? { ...q, status: 'Extracting text' } : q
-          )
-        );
-      }, 650);
-
-      // Stage 3: Extracting metadata
-      scheduleTimer(() => {
-        updateDocumentStatus(created.id, 'Extracting metadata');
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.queueId === item.queueId ? { ...q, status: 'Extracting metadata' } : q
-          )
-        );
-      }, 1450);
-
-      // Stage 4: Processing completed (or Failed if filename explicitly contains "fail" or "corrupt")
-      const shouldSimulateFail = /fail|corrupt/i.test(item.file.name);
-      scheduleTimer(() => {
-        const finalStatus: DocumentProcessingStatus = shouldSimulateFail
-          ? 'Failed'
-          : 'Processing completed';
-
-        updateDocumentStatus(created.id, finalStatus);
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.queueId === item.queueId
-              ? {
-                  ...q,
-                  phase: shouldSimulateFail ? 'failed' : 'done',
-                  status: finalStatus,
-                }
-              : q
-          )
-        );
-
-        if (shouldSimulateFail) {
-          showToast(`Simulated extraction failed for "${item.title}".`, 'warning');
-        } else {
-          showToast(`"${item.title}" added to My Library.`);
-        }
-      }, 2250);
-    }, delayOffsetMs + 850);
+  const pollDocument = async (queueId: string, documentId: string) => {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      try {
+        const response = await getDocument(documentId);
+        const raw = (response.data as { data?: { status?: string } }).data;
+        const status = documentStatus(raw?.status);
+        const terminal = status === 'Processing completed' || status === 'Failed';
+        setQueue((prev) => prev.map((q) => q.queueId === queueId ? {
+          ...q,
+          phase: terminal ? (status === 'Failed' ? 'failed' : 'done') : 'processing',
+          status,
+        } : q));
+        if (terminal) return;
+      } catch {
+        // Keep the upload visible while the processing service catches up.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+    }
   };
 
   const handleStartUpload = () => {
     const pendingItems = queue.filter((item) => item.phase === 'queued');
     if (pendingItems.length === 0) return;
 
-    pendingItems.forEach((item, index) => {
-      runSimulatedPipeline(item, index * 320);
-    });
+    pendingItems.forEach((item) => { void runSimulatedPipeline(item); });
   };
 
   const handleRetryFailed = (item: QueuedUploadItem) => {
@@ -249,32 +223,12 @@ export function UploadPage() {
           : q
       )
     );
-    updateDocumentStatus(docId, 'Extracting text');
-
-    scheduleTimer(() => {
-      updateDocumentStatus(docId, 'Extracting metadata');
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.queueId === item.queueId ? { ...q, status: 'Extracting metadata' } : q
-        )
-      );
-    }, 700);
-
-    scheduleTimer(() => {
-      updateDocumentStatus(docId, 'Processing completed');
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.queueId === item.queueId
-            ? { ...q, phase: 'done', status: 'Processing completed' }
-            : q
-        )
-      );
-      showToast(`"${item.title}" completed simulated processing.`);
-    }, 1500);
+    void pollDocument(item.queueId, docId);
+    showToast(`Checking the processing status for "${item.title}".`, 'info');
   };
 
   const queuedCount = queue.filter((item) => item.phase === 'queued').length;
-  const completedCount = queue.filter((item) => item.phase === 'done').length;
+  const completedCount = queue.filter((item) => item.savedDocumentId).length;
 
   return (
     <div className="space-y-6">
@@ -308,14 +262,14 @@ export function UploadPage() {
         </Button>
       </div>
 
-      {/* Phase 1 Simulation Clarity Banner */}
+      {/* Persistent upload status */}
       <div className="flex items-start gap-3 rounded-[14px] border border-[#EAE7E1] bg-white px-4 py-3.5 text-xs text-[#5F6672]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#3F668F]" aria-hidden="true" />
         <p className="leading-relaxed">
-          <span className="font-semibold text-[#202B3C]">Phase 1 upload simulation:</span>{' '}
-          Document extraction stages are simulated locally in your browser. Uploaded paper metadata
-          is saved to My Library across page refreshes, while PDF files stay in temporary browser
-          memory for instant preview during this session.
+          <span className="font-semibold text-[#202B3C]">Persistent document upload:</span>{' '}
+          PDF files are stored through the document service and their metadata is saved in the
+          document database. Processing and embedding status updates after the processing services
+          complete.
         </p>
       </div>
 
@@ -489,9 +443,7 @@ export function UploadPage() {
                       {item.phase !== 'queued' && (
                         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {PROCESSING_STAGES.map((stage, idx) => {
-                            const reached =
-                              item.phase === 'done' ||
-                              (activeStageIdx >= idx && item.phase !== 'failed');
+                            const reached = activeStageIdx >= idx && item.phase !== 'failed';
                             return (
                               <div
                                 key={stage}

@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("PROJECT_DATABASE_URL")
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+enum ObjectiveStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+enum ResearchQuestionStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  ANSWERED
+}
+enum ProjectActivityType {
+  PROJECT_CREATED
+  PROJECT_UPDATED
+  STATUS_CHANGED
+  OBJECTIVE_ADDED
+  OBJECTIVE_UPDATED
+  OBJECTIVE_COMPLETED
+  QUESTION_ADDED
+  QUESTION_UPDATED
+  PROJECT_ARCHIVED
+  PROJECT_RESTORED
+  PROJECT_DELETED
+  PROJECT_NOTE_CREATED
+  PROJECT_NOTE_UPDATED
+  PROJECT_NOTE_DELETED
+}
+
+enum ProjectNoteLinkType {
+  DOCUMENT
+  PAPER
+}
+
+model ResearchProject {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  title String @db.VarChar(240)
+  slug String? @db.VarChar(260)
+  description String?
+  researchDomain String @db.VarChar(160)
+  researchSubDomain String?
+  methodology String?
+  hypothesis String?
+  status ProjectStatus @default(PLANNING)
+  priority ProjectPriority @default(MEDIUM)
+  startDate DateTime?
+  targetCompletionDate DateTime?
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+  deletedAt DateTime?
+  objectives ProjectObjective[]
+  questions ResearchQuestion[]
+  tags ProjectTag[]
+  activities ProjectActivity[]
+  notes ProjectNote[]
+  @@index([userId])
+  @@index([status])
+  @@index([researchDomain])
+  @@index([createdAt])
+  @@index([updatedAt])
+  @@index([archivedAt])
+  @@index([deletedAt])
+  @@unique([userId, slug])
+  @@map("research_projects")
+}
+
+model ProjectObjective {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @db.Uuid
+  title String @db.VarChar(240)
+  description String?
+  status ObjectiveStatus @default(NOT_STARTED)
+  position Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project ResearchProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId])
+  @@map("project_objectives")
+}
+
+model ResearchQuestion {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @db.Uuid
+  question String
+  description String?
+  position Int @default(0)
+  status ResearchQuestionStatus @default(OPEN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project ResearchProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId])
+  @@map("research_questions")
+}
+
+model ProjectTag {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @db.Uuid
+  name String @db.VarChar(120)
+  normalizedName String @db.VarChar(120)
+  createdAt DateTime @default(now())
+  project ResearchProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@unique([projectId, normalizedName])
+  @@index([projectId])
+  @@index([normalizedName])
+  @@map("project_tags")
+}
+
+model ProjectActivity {
+  id String @id @default(uuid() ) @db.Uuid
+  projectId String @db.Uuid
+  userId String @db.Uuid
+  activityType ProjectActivityType
+  description String
+  metadata Json?
+  createdAt DateTime @default(now())
+  project ResearchProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId, createdAt])
+  @@index([userId])
+  @@map("project_activities")
+}
+
+model ProjectNote {
+  id         String             @id @default(uuid()) @db.Uuid
+  projectId  String             @db.Uuid
+  userId     String             @db.Uuid
+  title      String             @db.VarChar(240)
+  content    String             @db.Text
+  topic      String?            @db.VarChar(160)
+  isPinned   Boolean            @default(false)
+  isFavorite Boolean            @default(false)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  project    ResearchProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tags       ProjectNoteTag[]
+  links      ProjectNoteLink[]
+  @@index([projectId, updatedAt])
+  @@index([userId, updatedAt])
+  @@index([projectId, isPinned])
+  @@index([projectId, isFavorite])
+  @@map("project_notes")
+}
+
+model ProjectNoteTag {
+  id             String      @id @default(uuid()) @db.Uuid
+  noteId         String      @db.Uuid
+  name           String      @db.VarChar(120)
+  normalizedName String      @db.VarChar(120)
+  note           ProjectNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt      DateTime    @default(now())
+  @@unique([noteId, normalizedName])
+  @@index([noteId])
+  @@map("project_note_tags")
+}
+
+model ProjectNoteLink {
+  id        String             @id @default(uuid()) @db.Uuid
+  noteId    String             @db.Uuid
+  linkType  ProjectNoteLinkType
+  itemKey   String             @db.VarChar(500)
+  note      ProjectNote        @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt DateTime           @default(now())
+  @@unique([noteId, linkType, itemKey])
+  @@index([noteId, linkType])
+  @@map("project_note_links")
+}

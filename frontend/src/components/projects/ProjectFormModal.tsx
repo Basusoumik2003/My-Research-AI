@@ -17,7 +17,7 @@ import {
 import { Plus, Trash2, X } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { RESEARCH_DOMAINS } from '@/mocks/seedData';
+import { RESEARCH_DOMAINS } from '@/constants/researchDomains';
 import type { ProjectInput, ProjectStatus, ResearchProject } from '@/types/workspace';
 
 const PROJECT_STATUSES: ProjectStatus[] = ['Planning', 'In Progress', 'Completed'];

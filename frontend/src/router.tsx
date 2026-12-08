@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import { WorkspaceLayout } from '@/layouts/WorkspaceLayout';
+import { useAuth } from '@/context/AuthContext';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
+import { AcademicDiscoveryPage } from '@/pages/discovery/AcademicDiscoveryPage';
+import { AiResearchCopilotPage } from '@/pages/copilot/AiResearchCopilotPage';
+import { ProjectNotesPage } from '@/pages/notes/ProjectNotesPage';
 import { LibraryPage } from '@/pages/library/LibraryPage';
 import { ProjectDetailsPage } from '@/pages/projects/ProjectDetailsPage';
 import { ProjectsPage } from '@/pages/projects/ProjectsPage';
@@ -16,8 +19,9 @@ import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { UploadPage } from '@/pages/upload/UploadPage';
 
 function ProtectedWorkspaceRoute({ children }: { children: ReactNode }) {
-  const { state } = useWorkspace();
-  if (!state.isAuthenticated) {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
   return <WorkspaceLayout>{children}</WorkspaceLayout>;
@@ -74,6 +78,30 @@ export function AppRouter() {
         element={
           <ProtectedWorkspaceRoute>
             <UploadPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/discovery"
+        element={
+          <ProtectedWorkspaceRoute>
+            <AcademicDiscoveryPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/copilot"
+        element={
+          <ProtectedWorkspaceRoute>
+            <AiResearchCopilotPage />
+          </ProtectedWorkspaceRoute>
+        }
+      />
+      <Route
+        path="/notes"
+        element={
+          <ProtectedWorkspaceRoute>
+            <ProjectNotesPage />
           </ProtectedWorkspaceRoute>
         }
       />
